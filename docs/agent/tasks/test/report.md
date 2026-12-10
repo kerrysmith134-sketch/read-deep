@@ -126,6 +126,41 @@ swift test --package-path Packages/ReadDeepCore --disable-sandbox --filter Guard
 swift test --package-path Packages/ReadDeepCore --disable-sandbox --filter CoachService
 ```
 
+## 合并后复跑结果与测试修正复核（2026-12-10）
+
+worktree 已 fast-forward 到 main（`fb85c80`，含 backend 实现、前端 App、测试修正 `8165473`）。
+两个 test target 全绿：
+
+```text
+✔ Test run with 224 tests in 19 suites passed after 0.025 seconds.   # ReadDeepCoreTests（本套件）
+✔ Test run with 141 tests in 16 suites passed after 0.024 seconds.   # ReadDeepCoreBackendTests
+```
+
+- 0 failure、0 crash、0 实际 skip（日志里的 "skipped" 均为测试名称）；总耗时 0.05s。
+- 合并前 stub 基线的 161 条预期失败已全部转绿；`ReadDeepStore (P1)` 5 条现在**真实执行**
+  （不再早退跳过），仍通过。
+- `CoachAssetsTests` 数学分布转绿（资产已为 `mathematics` 15 条，110 = 6×15 + any20）；
+  `CoachMoveLibraryTests.count(for:)` 按裁决断言 35（15 + any 20）并通过。
+
+### 对 lead 合并时 3 处测试修正的独立复核（`git show 8165473`）
+
+| 修正 | 结论 | 理由 |
+|---|---|---|
+| `TestSupport.specTransitionAllowed` 增加 rule 0（`from == .internalize` 时只有 self） | **同意** | SPEC §3.1 已补 rule 0；原 oracle 的 rule 4 会把 `internalize→transfer` 判为合法，与本套件 `internalizeCannotLeave`（断言 5 条出边全非法）自相矛盾。加上 rule 0 后真值表更严格（5 条出边由"期望真"变"期望假"），不是放宽。 |
+| `StageMachineTests` 后退列表移除 `(.internalize, .transfer)` | **同意** | 是 rule 0 的必然结果；该转移仍被真值表与 `internalizeCannotLeave` 两处断言为非法，覆盖率未降。 |
+| `CardDraftValidatorTests` 3 个 fixture 由 computed 改 stored | **同意** | 原 computed 每次访问重跑 `makeTurn`，`sessionTurns` 与 payload `sourceTurnIDs` 的 UUID 永不相等，正确实现也会被判 `invalid_source`。改为存储属性只是修测试身份，断言一字未改。 |
+
+结论：3 处均未削弱断言；第 1、2 处是 SPEC 补充后的必要一致性修正，第 3 处是测试自身缺陷。
+
+### 假绿抽查
+
+- 各组件均有正向断言托底（真值表、110 条资产、oracle 候选对比、兜底文案、2 本上限等），
+  单纯"返回空/恒 false"的实现无法通过，未发现组件级假绿。
+- 仅记录两处**描述性瑕疵**（非断言问题，暂不改）：
+  1. `CoachMoveLibraryTests` 测试名仍为 "every genre has 15 moves" 但断言为 35（按裁决只改了第 73 行）。
+  2. `PromptAssemblerTests."the prompt never mentions book metadata keys"` 只查 4 个 token，属弱负向断言，
+     由六段/上限/候选等正向测试承担主要强度。
+
 ## 已知缺口 / 风险
 
 - `ios/ReadDeepTests`、`ios/ReadDeepUITests` 仍不可运行（PTY 被禁），未写 UI 验收测试，符合 SPEC §5。
@@ -171,3 +206,12 @@ test(core): add coach service, move library, card draft and search ranker suites
 
 test(core): add in-memory repository, analytics, asset integrity and P1 CoreData suites
 ```
+
+
+## 复跑与复核（2026-12-10 18:40，main fb85c80）
+
+- `swift test`：ReadDeepCoreTests 224 / ReadDeepCoreBackendTests 141，全绿，0 failure，总耗时 0.05s。
+- 3 处合并期测试修正复核：**全部同意**（rule 0 更严格；移除 internalize→transfer 由真值表与 internalizeCannotLeave 双重覆盖；
+  CardDraft fixture 改存储属性是修测试自身 UUID 缺陷，断言未动）。
+- 假绿抽查：无组件级假绿；数学分布 15、`count(for:) == 35` 生效；`ReadDeepStore` 5 条已真实执行。
+- `Contracts.swift` 改动：lead 已在 SPEC §1 与 G5 显式授权（仅 `SSEParser.event` 函数体，签名不变），非违规。
