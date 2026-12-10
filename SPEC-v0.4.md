@@ -69,6 +69,13 @@
 - `.start`/`.retry` 重置 `text`、`elapsed`、`usedOnDevice`；`.cancel` 全部重置。
 - **任何路径都不会自动发送**；只有 `.presentForReview` 之后由 UI 显式确认。
 - `policy.maxDuration` 默认 60 秒；`tick` 只累加，不自行定时。
+- 边界（backend 实现为准，已接受）：
+  - final 空文本时 `text = ""`（先清空再进 `.failed`）；
+  - `.transcript` 不改 `usedOnDevice`（该值只由 availability/allowOnline 决定）；
+  - `.tick` 不夹 `elapsed`（允许超过 60 用于断言）；
+  - `maxCharacters <= 0` 视为 0（防 trap）；
+  - `.stop` 无文本时连 `usedOnDevice` 一起重置；
+  - `.cancel` 从 `.requestingPermission` 返回 `[.none]`（尚未开始录音）。
 
 ---
 
