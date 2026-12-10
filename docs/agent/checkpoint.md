@@ -33,3 +33,17 @@
   test agent 正在独立复核这些修正是否削弱断言。
 - 已知缺口（下一里程碑）：`AppContainer` 仍注入 Demo 仓库（Core 已在测试中验证，但未在运行时接线）；
   `OpenAICompatibleClient` 未实现（无真实 BYOK 网络）；CloudKit/语音/周复盘未动。
+
+## 2026-12-10 19:45 — v0.2 合并（BYOK 网络层 + App 真接线）
+
+- 合并 `backend`（`URLSessionTransport` / `OpenAICompatibleClient` / `KeychainAPIKeyStore`）
+  与 `tests`（52 条网络层测试，含跨块 UTF-8、取消转发、状态码/URLError 映射）。
+- 合并 `frontend`：会话主链路改为真 `CoachService`（`ContextBuilder` → `CoachMoveLibrary` →
+  `CoachService` → `StageMachine`），`DemoCoachClient` 只替换 LLM；搜索走 `SearchRanker`；
+  Key 走 `KeychainAPIKeyStore`（失败回退内存）。`DemoCoachService`/`DemoCoachLLM` 已删除。
+- 测试：**276 + 161 = 437 全绿**；`scripts/verify.sh build` BUILD SUCCEEDED；session/settings 截图目检通过。
+- 剩余缺口：
+  1. Shelf/Session/Card 仓库仍是 App 内 Demo 实现，`ReadDeepStore` 未接运行时；
+  2. Keychain 写路径在本机测试进程被沙箱拒绝（EPERM/-34018），仅读语义被测；模拟器内未自动化验证；
+  3. catalog 的中文 subgenre 与题库英文 subgenre 标签不一致，当前按 nil 跳过（候选变少）；
+  4. CloudKit 同步、语音、周复盘仍未做。
