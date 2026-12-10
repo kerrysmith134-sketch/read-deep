@@ -45,6 +45,8 @@ struct SettingsView: View {
 
                 section("记忆与隐私") {
                     VStack(spacing: 0) {
+                        syncRow
+                        RDDivider(inset: 58)
                         exportRow
                         RDDivider(inset: 58)
                         NavigationLink {
@@ -399,6 +401,19 @@ struct SettingsView: View {
         }
         .buttonStyle(RDPressStyle(scale: 0.997))
         .accessibilityIdentifier("settings.note.add")
+    }
+
+    // MARK: Sync
+
+    private var syncRow: some View {
+        settingsRow(
+            icon: .archive,
+            title: "iCloud 同步",
+            detail: app.syncStatus.userMessage
+        ) {
+            EmptyView()
+        }
+        .accessibilityIdentifier("settings.sync")
     }
 
     // MARK: Export

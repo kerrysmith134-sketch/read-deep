@@ -133,6 +133,7 @@ final class AppContainer {
     private(set) var cardMeta: [UUID: DemoCardMeta] = [:]
     private(set) var versionsByCard: [UUID: [CardVersionSnapshot]] = [:]
     private(set) var exportURL: URL?
+    private(set) var syncStatus: SyncStatus = .unknown
 
     // MARK: Chrome state
 
@@ -254,6 +255,7 @@ final class AppContainer {
         }
         await refreshAll()
         isBooting = false
+        Task { await self.refreshSyncStatus() }
         await prepareScreenshot()
     }
 
@@ -498,6 +500,11 @@ final class AppContainer {
     }
 
     // MARK: Refresh
+
+    private func refreshSyncStatus() async {
+        let status = await CloudKitSyncProbe().status()
+        syncStatus = status
+    }
 
     func refreshAll() async {
         entries = ((try? await shelf.entries()) ?? []).map(withChapterOverlay)
