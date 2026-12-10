@@ -1,0 +1,586 @@
+import SwiftUI
+
+/// 陪读：goal line → stage capsule → reader input → streamed coach reply →
+/// four-way feedback → finish → card draft.
+struct SessionView: View {
+    @Environment(AppContainer.self) private var app
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    let session: ActiveSession
+
+    @State private var input = ""
+    @State private var goalInput = ""
+    @State private var showEndConfirm = false
+    @State private var showLeaveConfirm = false
+    @State private var showScope = false
+    @FocusState private var composerFocused: Bool
+
+    private var book: BookSnapshot { session.book }
+    private var chapterIndex: Int {
+        app.entry(forBookID: book.id)?.progressChapter ?? 0
+    }
+
+    private var canSend: Bool {
+        !input.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && !app.isThinking
+    }
+
+    var body: some View {
+        VStack(spacing: 0) {
+            header
+            scopeStrip
+            stageBar
+            conversation
+        }
+        .background(RDColor.paper.ignoresSafeArea())
+        .safeAreaInset(edge: .bottom, spacing: 0) { composerArea }
+        .confirmationDialog("结束这次聊聊？", isPresented: $showEndConfirm, titleVisibility: .visible) {
+            Button("结束，生成思考卡") {
+                Task { await app.endSession() }
+            }
+            Button("继续聊", role: .cancel) {}
+        } message: {
+            Text("会生成一张草稿。你确认之后，才进档案。")
+        }
+        .confirmationDialog("先聊到这儿？", isPresented: $showLeaveConfirm, titleVisibility: .visible) {
+            Button("生成思考卡") {
+                Task { await app.endSession() }
+            }
+            Button("直接离开", role: .destructive) {
+                app.abandonSession()
+            }
+            Button("继续聊", role: .cancel) {}
+        } message: {
+            Text("这次没有说完的话，不会留下。")
+        }
+        .sheet(isPresented: $showScope) {
+            DataScopeSheet()
+        }
+    }
+
+    // MARK: Header
+
+    private var header: some View {
+        VStack(spacing: 0) {
+            HStack {
+                Button {
+                    RDHaptic.tap()
+                    showLeaveConfirm = true
+                } label: {
+                    RDIcon(name: .chevronLeft, size: 19, lineWidth: 1.7)
+                        .foregroundStyle(RDColor.ink)
+                        .frame(width: 44, height: 44)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(RDPressStyle())
+                .accessibilityLabel("返回")
+                .accessibilityIdentifier("session.back")
+
+                Spacer(minLength: 8)
+
+                VStack(spacing: 2) {
+                    Text("陪读")
+                        .font(RDFont.uiHeading)
+                        .foregroundStyle(RDColor.ink)
+                    Text("\(book.title) · 第 \(chapterIndex + 1) 章")
+                        .font(RDFont.uiTiny)
+                        .tracking(0.4)
+                        .foregroundStyle(RDColor.muted)
+                        .lineLimit(1)
+                }
+
+                Spacer(minLength: 8)
+
+                Button {
+                    RDHaptic.tap()
+                    showEndConfirm = true
+                } label: {
+                    Text("结束")
+                        .font(RDFont.uiSmallMedium)
+                        .foregroundStyle(RDColor.muted)
+                        .frame(width: 44, height: 44)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(RDPressStyle())
+                .accessibilityLabel("结束这次陪读")
+                .accessibilityIdentifier("session.end")
+            }
+            .padding(.horizontal, 10)
+            .padding(.top, 2)
+
+            RDDivider()
+        }
+        .background(RDColor.paper)
+    }
+
+    private var scopeStrip: some View {
+        Button {
+            RDHaptic.tap()
+            showScope = true
+        } label: {
+            HStack(spacing: 8) {
+                Text("本次发送：你的输入 + \(min(app.confirmedCards.count, 3)) 张旧卡 + \(app.preferencesEnabled ? min(app.enabledNotes.count, 3) : 0) 条偏好")
+                    .font(RDFont.uiTiny)
+                    .tracking(0.3)
+                    .foregroundStyle(RDColor.muted)
+                    .lineLimit(1)
+                Spacer(minLength: 4)
+                RDIcon(name: .chevronRight, size: 11, lineWidth: 1.8)
+                    .foregroundStyle(RDColor.faint)
+            }
+            .padding(.horizontal, RDSpace.page)
+            .frame(height: 32)
+            .background(RDColor.accentSoft.opacity(0.55))
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(RDPressStyle(scale: 0.997))
+        .accessibilityLabel("查看本次发送的数据范围")
+        .accessibilityIdentifier("session.scope")
+    }
+
+    // MARK: Conversation
+
+    private var conversation: some View {
+        ScrollViewReader { proxy in
+            ScrollView {
+                VStack(spacing: 0) {
+                    if showsGoalPrompt {
+                        goalCard
+                            .padding(.bottom, 22)
+                    }
+
+                    ForEach(app.sessionTurns) { turn in
+                        messageRow(turn)
+                            .id(turn.id)
+                            .padding(.bottom, turn.role == .assistant ? 22 : 20)
+                    }
+
+                    if app.isThinking {
+                        streamingRow
+                            .padding(.bottom, 20)
+                    }
+
+                    if showsFeedbackRow {
+                        feedbackRow
+                            .padding(.bottom, 20)
+                    }
+
+                    Color.clear
+                        .frame(height: 1)
+                        .id("bottom")
+                }
+                .padding(.horizontal, RDSpace.page)
+                .padding(.top, 18)
+                .padding(.bottom, 8)
+            }
+            .scrollIndicators(.hidden)
+            .scrollDismissesKeyboard(.interactively)
+            .onAppear {
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) {
+                    proxy.scrollTo("bottom", anchor: .bottom)
+                }
+            }
+            .onChange(of: app.sessionTurns.count) { _, _ in
+                withAnimation(reduceMotion ? nil : RDMotion.calm) {
+                    proxy.scrollTo("bottom", anchor: .bottom)
+                }
+            }
+            .onChange(of: app.isThinking) { _, _ in
+                withAnimation(RDMotion.fade) {
+                    proxy.scrollTo("bottom", anchor: .bottom)
+                }
+            }
+            .onChange(of: app.streamingText) { _, _ in
+                proxy.scrollTo("bottom", anchor: .bottom)
+            }
+            .onChange(of: composerFocused) { _, focused in
+                if focused { proxy.scrollTo("bottom", anchor: .bottom) }
+            }
+        }
+    }
+
+    private var stageBar: some View {
+        HStack(spacing: 10) {
+            RDPill(
+                text: "这一步 · \(app.sessionStage.displayName)",
+                tint: RDColor.muted,
+                soft: RDColor.line.opacity(0.5),
+                icon: .spark
+            )
+            .accessibilityIdentifier("session.stage")
+
+            Text(DemoChapters.title(for: book, chapterIndex: chapterIndex))
+                .font(RDFont.uiTiny)
+                .tracking(0.8)
+                .foregroundStyle(RDColor.faint)
+
+            Spacer(minLength: 0)
+        }
+        .padding(.horizontal, RDSpace.page)
+        .padding(.top, 12)
+        .padding(.bottom, 2)
+    }
+
+    private var showsGoalPrompt: Bool {
+        app.sessionTurns.count <= 1
+            && !app.goalSkipped
+            && app.activeSession?.goal.isEmpty == true
+    }
+
+    private var goalCard: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text("这次想弄明白什么？（可跳过）")
+                .font(RDFont.serif(16, relativeTo: .body))
+                .foregroundStyle(RDColor.ink)
+            TextField("一句话就够", text: $goalInput, axis: .vertical)
+                .font(RDFont.sans(14, relativeTo: .subheadline))
+                .foregroundStyle(RDColor.ink)
+                .lineLimit(1...3)
+                .padding(.horizontal, 12)
+                .padding(.vertical, 10)
+                .background(RDColor.paper, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                .overlay {
+                    RoundedRectangle(cornerRadius: 12, style: .continuous)
+                        .strokeBorder(RDColor.line, lineWidth: 1)
+                }
+                .accessibilityIdentifier("session.goal")
+
+            HStack(spacing: 12) {
+                Button {
+                    RDHaptic.tap()
+                    let text = goalInput
+                    goalInput = ""
+                    Task { await app.setGoal(text) }
+                } label: {
+                    Text("就这么读")
+                        .font(RDFont.uiSmallMedium)
+                        .foregroundStyle(RDColor.accent)
+                        .frame(minHeight: 44)
+                        .contentShape(Rectangle())
+                }
+                .accessibilityIdentifier("session.goalConfirm")
+
+                Spacer()
+
+                Button {
+                    RDHaptic.tap()
+                    app.skipGoal()
+                } label: {
+                    Text("跳过")
+                        .font(RDFont.uiSmall)
+                        .foregroundStyle(RDColor.muted)
+                        .frame(minHeight: 44)
+                        .contentShape(Rectangle())
+                }
+                .accessibilityIdentifier("session.goalSkip")
+            }
+        }
+        .padding(16)
+        .background(RDColor.surface, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+        .rdShadow()
+    }
+
+    @ViewBuilder
+    private func messageRow(_ turn: TurnSnapshot) -> some View {
+        switch turn.role {
+        case .assistant:
+            HStack(alignment: .top, spacing: 10) {
+                RDSeal(size: 24)
+                    .padding(.top, 1)
+                Text(turn.content)
+                    .font(RDFont.serif(17, relativeTo: .body))
+                    .lineSpacing(8)
+                    .tracking(0.2)
+                    .foregroundStyle(RDColor.ink)
+                    .fixedSize(horizontal: false, vertical: true)
+                Spacer(minLength: 22)
+            }
+        case .user:
+            HStack(alignment: .bottom) {
+                Spacer(minLength: 54)
+                Text(turn.content)
+                    .font(RDFont.sans(15, weight: .regular, relativeTo: .subheadline))
+                    .lineSpacing(4)
+                    .foregroundStyle(RDColor.inkButtonLabel)
+                    .padding(.horizontal, 15)
+                    .padding(.vertical, 11)
+                    .background {
+                        UnevenRoundedRectangle(
+                            topLeadingRadius: 18,
+                            bottomLeadingRadius: 18,
+                            bottomTrailingRadius: 6,
+                            topTrailingRadius: 18,
+                            style: .continuous
+                        )
+                        .fill(RDColor.ink)
+                    }
+            }
+        }
+    }
+
+    private var streamingRow: some View {
+        HStack(alignment: .top, spacing: 10) {
+            RDSeal(size: 24)
+                .padding(.top, 1)
+
+            VStack(alignment: .leading, spacing: 8) {
+                if app.streamingText.isEmpty {
+                    TypingDots()
+                } else {
+                    Text(app.streamingText)
+                        .font(RDFont.serif(17, relativeTo: .body))
+                        .lineSpacing(8)
+                        .tracking(0.2)
+                        .foregroundStyle(RDColor.ink)
+                        .fixedSize(horizontal: false, vertical: true)
+                    TypingDots()
+                }
+            }
+            Spacer(minLength: 22)
+        }
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel("透正在想")
+    }
+
+    private var showsFeedbackRow: Bool {
+        guard !app.isThinking, app.lastFeedback == nil else { return false }
+        return app.sessionTurns.last?.role == .assistant
+            && app.sessionTurns.count > 1
+    }
+
+    private var feedbackRow: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text("这一问接住了吗？")
+                .font(RDFont.uiTiny)
+                .tracking(0.6)
+                .foregroundStyle(RDColor.faint)
+
+            HStack(spacing: 6) {
+                ForEach(SessionFeedback.allCases) { feedback in
+                    Button {
+                        RDHaptic.select()
+                        app.recordFeedback(feedback)
+                    } label: {
+                        Text(feedback.rawValue)
+                            .font(RDFont.sans(11, weight: .medium, relativeTo: .caption2))
+                            .foregroundStyle(RDColor.inkSecondary)
+                            .padding(.horizontal, 9)
+                            .frame(height: 32)
+                            .background(RDColor.surface, in: Capsule(style: .continuous))
+                            .overlay {
+                                Capsule(style: .continuous)
+                                    .strokeBorder(RDColor.line, lineWidth: 1)
+                            }
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(RDPressStyle())
+                    .accessibilityIdentifier("session.feedback.\(feedback.identifier)")
+                }
+                Spacer(minLength: 0)
+            }
+        }
+        .padding(.leading, 34)
+    }
+
+    // MARK: Composer
+
+    private var composerArea: some View {
+        VStack(spacing: 10) {
+            if canShowChips {
+                ScrollView(.horizontal) {
+                    HStack(spacing: 8) {
+                        chip("我举个例子") {
+                            input = "我举个例子："
+                            composerFocused = true
+                        }
+                        chip("说慢一点") {
+                            input = "我还没想清楚，先说说我看到的。"
+                            composerFocused = true
+                        }
+                    }
+                    .padding(.horizontal, RDSpace.page)
+                }
+                .scrollIndicators(.hidden)
+                .transition(.opacity.combined(with: .move(edge: .bottom)))
+            }
+
+            HStack(alignment: .bottom, spacing: 9) {
+                HStack(alignment: .bottom, spacing: 6) {
+                    TextField("用你自己的话讲…", text: $input, axis: .vertical)
+                        .font(RDFont.sans(16, weight: .regular, relativeTo: .body))
+                        .foregroundStyle(RDColor.ink)
+                        .lineLimit(1...4)
+                        .focused($composerFocused)
+                        .padding(.leading, 14)
+                        .padding(.vertical, 12)
+                        .accessibilityIdentifier("session.input")
+                }
+                .background(RDColor.surface, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+                .overlay {
+                    RoundedRectangle(cornerRadius: 22, style: .continuous)
+                        .strokeBorder(composerFocused ? RDColor.accent.opacity(0.4) : RDColor.line, lineWidth: 1)
+                }
+
+                Button {
+                    send()
+                } label: {
+                    RDIcon(name: .arrowRight, size: 18, lineWidth: 1.8)
+                        .foregroundStyle(canSend ? RDColor.inkButtonLabel : RDColor.faint)
+                        .frame(width: 46, height: 46)
+                        .background(canSend ? RDColor.ink : RDColor.line.opacity(0.55), in: Circle())
+                }
+                .buttonStyle(RDPressStyle())
+                .disabled(!canSend)
+                .accessibilityLabel("发送")
+                .accessibilityIdentifier("session.send")
+            }
+            .padding(.horizontal, 16)
+            .padding(.bottom, 12)
+            .padding(.top, 2)
+        }
+        .padding(.top, 6)
+        .background {
+            ZStack {
+                Rectangle().fill(.ultraThinMaterial)
+                RDColor.paper.opacity(0.72)
+            }
+            .overlay(alignment: .top) {
+                Rectangle().fill(RDColor.line).frame(height: 0.5)
+            }
+            .ignoresSafeArea(edges: .bottom)
+        }
+        .animation(RDMotion.quick, value: canShowChips)
+    }
+
+    private var canShowChips: Bool {
+        guard !app.isThinking, !composerFocused else { return false }
+        return app.sessionTurns.last?.role == .assistant
+    }
+
+    private func chip(_ title: String, action: @escaping () -> Void) -> some View {
+        Button {
+            RDHaptic.select()
+            action()
+        } label: {
+            Text(title)
+                .font(RDFont.uiSmall)
+                .foregroundStyle(RDColor.inkSecondary)
+                .padding(.horizontal, 13)
+                .frame(height: 34)
+                .background(RDColor.surface, in: Capsule(style: .continuous))
+                .overlay {
+                    Capsule(style: .continuous)
+                        .strokeBorder(RDColor.line, lineWidth: 1)
+                }
+                .padding(.vertical, 5)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(RDPressStyle())
+    }
+
+    private func send() {
+        let text = input.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !text.isEmpty, !app.isThinking else { return }
+        input = ""
+        RDHaptic.tap()
+        Task { await app.sendTurn(text) }
+    }
+}
+
+// MARK: - Typing dots
+
+struct TypingDots: View {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var animating = false
+
+    var body: some View {
+        HStack(spacing: 4) {
+            ForEach(0..<3, id: \.self) { index in
+                Circle()
+                    .fill(RDColor.muted.opacity(0.55))
+                    .frame(width: 5, height: 5)
+                    .scaleEffect(animating ? 1 : 0.55)
+                    .animation(
+                        reduceMotion
+                        ? nil
+                        : .easeInOut(duration: 0.62).repeatForever().delay(Double(index) * 0.14),
+                        value: animating
+                    )
+            }
+        }
+        .onAppear { animating = true }
+        .frame(height: 24)
+        .accessibilityHidden(true)
+    }
+}
+
+// MARK: - Data scope sheet
+
+struct DataScopeSheet: View {
+    @Environment(AppContainer.self) private var app
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        VStack(spacing: 0) {
+            RDSheetHeader(
+                title: "本次发送",
+                subtitle: "只有这些会离开这台 iPhone",
+                onClose: { dismiss() }
+            )
+
+            ScrollView {
+                VStack(alignment: .leading, spacing: 18) {
+                    row(icon: .pencil, title: "你的输入", detail: "刚才打的字，原样发送。")
+                    row(icon: .archive, title: "旧卡 \(min(app.confirmedCards.count, 3)) 张", detail: "只带标题与判断，用于接住上下文。")
+                    row(icon: .sliders, title: "陪读偏好 \(app.preferencesEnabled ? min(app.enabledNotes.count, 3) : 0) 条", detail: app.preferencesEnabled ? "你开启的观察，可在设置里关掉。" : "陪读偏好已关闭。")
+                    row(icon: .spark, title: "供应商", detail: "\(app.currentProvider.displayName) · \(app.modelName)")
+
+                    RDDivider()
+
+                    Text("不带书名、作者、章节、原文或页码。读透看不到你的书，只看到你讲的话。")
+                        .font(RDFont.serif(14, relativeTo: .subheadline))
+                        .lineSpacing(5)
+                        .foregroundStyle(RDColor.muted)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                .padding(.horizontal, RDSpace.page)
+                .padding(.top, 4)
+                .padding(.bottom, 24)
+            }
+            .scrollIndicators(.hidden)
+        }
+        .background(RDColor.paper)
+        .presentationDetents([.medium, .large])
+        .presentationDragIndicator(.visible)
+        .presentationCornerRadius(RDRadius.sheet)
+        .presentationBackground(RDColor.paper)
+    }
+
+    private func row(icon: RDIconName, title: String, detail: String) -> some View {
+        HStack(alignment: .top, spacing: 12) {
+            RDIcon(name: icon, size: 15, lineWidth: 1.6)
+                .foregroundStyle(RDColor.muted)
+                .frame(width: 30, height: 30)
+                .background(RDColor.line.opacity(0.45), in: Circle())
+            VStack(alignment: .leading, spacing: 3) {
+                Text(title)
+                    .font(RDFont.uiSmallMedium)
+                    .foregroundStyle(RDColor.ink)
+                Text(detail)
+                    .font(RDFont.uiSmall)
+                    .lineSpacing(3)
+                    .foregroundStyle(RDColor.muted)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            Spacer(minLength: 0)
+        }
+    }
+}
+
+#Preview {
+    SessionView(session: ActiveSession(
+        snapshot: SessionSnapshot(bookID: UUID(), profile: ProfileContext(genre: .practical)),
+        book: BookSnapshot(title: "乡土中国", author: "费孝通", genre: .practical),
+        goal: ""
+    ))
+    .environment(AppContainer(screenshot: .session))
+}

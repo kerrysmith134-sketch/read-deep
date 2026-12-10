@@ -1,0 +1,140 @@
+import CryptoKit
+import Foundation
+
+/// In-memory thought cards for the demo. Drafts stay drafts until confirmed;
+/// editing a confirmed card creates an immutable version with `version + 1`
+/// and a parent pointer, mirroring SPEC §3.11.
+actor DemoCardRepository: CardRepository {
+    struct ReviewRecord: Sendable, Equatable {
+        var versionID: UUID
+        var stance: ReviewStance
+        var note: String?
+    }
+
+    private struct Stored {
+        var card: CardSnapshot
+        var sourceTurnIDs: [UUID]
+        var confirmed: Bool
+        var deleted: Bool
+        var versions: [CardVersionSnapshot]
+    }
+
+    private var storage: [UUID: Stored] = [:]
+    /// Insertion order; newest first when read.
+    private var order: [UUID] = []
+    private var reviews: [UUID: ReviewRecord] = [:]
+
+    // MARK: Core protocol
+
+    /// Book association lives in App-side metadata (`DemoCardMeta`), because
+    /// the frozen `CardSnapshot` has no book field; the container filters.
+    func cards(bookID: UUID?) async throws -> [CardSnapshot] {
+        _ = bookID
+        return orderedIDs().compactMap { id -> CardSnapshot? in
+            guard let stored = storage[id], stored.confirmed, !stored.deleted else { return nil }
+            return stored.card
+        }
+    }
+
+    func drafts() async throws -> [CardSnapshot] {
+        orderedIDs().compactMap { id -> CardSnapshot? in
+            guard let stored = storage[id], !stored.confirmed, !stored.deleted else { return nil }
+            return stored.card
+        }
+    }
+
+    func saveDraft(_ card: CardSnapshot, sourceTurnIDs: [UUID]) async throws {
+        if var stored = storage[card.id] {
+            guard !stored.confirmed else { return }
+            stored.card = card
+            stored.sourceTurnIDs = sourceTurnIDs
+            storage[card.id] = stored
+            return
+        }
+        storage[card.id] = Stored(
+            card: card,
+            sourceTurnIDs: sourceTurnIDs,
+            confirmed: false,
+            deleted: false,
+            versions: []
+        )
+        order.append(card.id)
+    }
+
+    func confirmDraft(cardID: UUID) async throws -> CardSnapshot {
+        guard var stored = storage[cardID] else {
+            throw ShelfError.entryNotFound(cardID)
+        }
+        var card = stored.card
+        card.version = 1
+        let version = CardVersionSnapshot(
+            cardID: cardID,
+            parentVersionID: nil,
+            contentHash: Self.contentHash(of: card),
+            deviceID: "demo-device",
+            snapshot: card
+        )
+        stored.card = card
+        stored.confirmed = true
+        stored.versions = [version]
+        storage[cardID] = stored
+        return card
+    }
+
+    func editCard(cardID: UUID, with content: CardSnapshot, deviceID: String) async throws -> CardSnapshot {
+        guard var stored = storage[cardID] else {
+            throw ShelfError.entryNotFound(cardID)
+        }
+        var card = content
+        card.id = cardID
+        card.version = stored.card.version + 1
+        let parent = stored.versions.last?.id
+        let version = CardVersionSnapshot(
+            cardID: cardID,
+            parentVersionID: parent,
+            contentHash: Self.contentHash(of: card),
+            deviceID: deviceID,
+            snapshot: card
+        )
+        stored.card = card
+        stored.versions.append(version)
+        storage[cardID] = stored
+        return card
+    }
+
+    func versions(of cardID: UUID) async throws -> [CardVersionSnapshot] {
+        storage[cardID]?.versions ?? []
+    }
+
+    func review(cardID: UUID, versionID: UUID, stance: ReviewStance, note: String?) async throws {
+        reviews[cardID] = ReviewRecord(versionID: versionID, stance: stance, note: note)
+    }
+
+    func deleteCard(cardID: UUID) async throws {
+        storage[cardID]?.deleted = true
+    }
+
+    // MARK: Demo helpers
+
+    func reviewRecord(cardID: UUID) -> ReviewRecord? {
+        reviews[cardID]
+    }
+
+    func removeAll() {
+        storage.removeAll()
+        order.removeAll()
+        reviews.removeAll()
+    }
+
+    static func contentHash(of card: CardSnapshot) -> String {
+        let canonical = [
+            card.expression, card.judgment, card.evidence, card.openQuestion, card.transfer
+        ].joined(separator: "\u{1F}")
+        let digest = SHA256.hash(data: Data(canonical.utf8))
+        return digest.map { String(format: "%02x", $0) }.joined()
+    }
+
+    private func orderedIDs() -> [UUID] {
+        order.reversed()
+    }
+}
