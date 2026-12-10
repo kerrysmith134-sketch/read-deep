@@ -19,6 +19,7 @@ Packages/*/.build/
 
 # Agent worktrees (temporary)
 .worktrees/
+.agents/
 
 # Local / secrets
 .env
