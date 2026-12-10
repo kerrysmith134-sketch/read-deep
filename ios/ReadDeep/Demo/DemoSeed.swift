@@ -11,6 +11,14 @@ struct SeedCard {
     var meta: DemoCardMeta
 }
 
+/// One finished coaching session, seeded on first launch so the archive has a
+/// real transcript behind the cards (SPEC v0.3 §4.2).
+struct SeedSessionBundle {
+    var book: BookSnapshot
+    var goal: String
+    var turns: [TurnSnapshot]
+}
+
 /// Demo fixtures. All content is original copy written for the demo; no book
 /// text, no real API keys, no network.
 enum DemoSeed {
@@ -43,6 +51,10 @@ enum DemoSeed {
 
     // MARK: Cards
 
+    /// SPEC v0.3 §4.2 seeds exactly two confirmed cards. The catalog carries
+    /// four fixtures (two per book) so the archive/preview routes have a spare.
+    static let confirmedCardSeedCount = 2
+
     static func confirmedCards(catalog: DemoCatalog) -> [SeedCard] {
         var cards: [SeedCard] = []
 
@@ -53,7 +65,8 @@ enum DemoSeed {
                 judgment: "关系比规则更先被想到。",
                 evidence: "我爸妈和我哥在最里圈；家里办事，先想到的是找熟人。",
                 openQuestion: "这套逻辑在城市里还成立吗？",
-                transfer: ""
+                transfer: "",
+                bookID: book.id
             )
             card.title = ""
             cards.append(SeedCard(
@@ -83,7 +96,8 @@ enum DemoSeed {
                 judgment: "福贵不是被命运打败，是被「活下去」本身撑着。",
                 evidence: "他一路走回来，脚上全是血，脑子里只有一个念头：回家。",
                 openQuestion: "如果家人都没了，他还为什么活？",
-                transfer: ""
+                transfer: "",
+                bookID: book.id
             )
             cards.append(SeedCard(
                 card: card,
@@ -112,7 +126,8 @@ enum DemoSeed {
                 judgment: "「土」不是贬义，是一种可靠的活法。",
                 evidence: "我外婆一辈子没离开过村子，但她说的话最算数。",
                 openQuestion: "",
-                transfer: "做产品时，先想谁真的离不开它。"
+                transfer: "做产品时，先想谁真的离不开它。",
+                bookID: book.id
             )
             cards.append(SeedCard(
                 card: card,
@@ -141,7 +156,8 @@ enum DemoSeed {
                 judgment: "苦难不是用来励志的，它只是发生了。",
                 evidence: "余华写得很轻，轻得让人不敢往下翻。",
                 openQuestion: "把苦难写得这么轻，是克制还是残忍？",
-                transfer: ""
+                transfer: "",
+                bookID: book.id
             )
             cards.append(SeedCard(
                 card: card,
@@ -174,7 +190,8 @@ enum DemoSeed {
             judgment: "",
             evidence: "我奶奶过世后，老屋还是每年有人回去扫。",
             openQuestion: "「事业社群」这个说法，对现在的核心家庭还准吗？",
-            transfer: ""
+            transfer: "",
+            bookID: book?.id
         )
         return DraftBundle(
             card: card,
@@ -206,7 +223,8 @@ enum DemoSeed {
             judgment: "关系不是一张网，是一圈一圈推出去的波纹。",
             evidence: "我爸妈和我哥在最里圈；家里办事，先想到的是找熟人。",
             openQuestion: "这套逻辑在城市里还成立吗？",
-            transfer: "做产品时，先想谁真的离不开它。"
+            transfer: "做产品时，先想谁真的离不开它。",
+            bookID: book?.id
         )
         return DraftBundle(
             card: card,
@@ -249,6 +267,18 @@ enum DemoSeed {
                 enabled: false
             )
         ]
+    }
+
+    // MARK: Session seed (first launch)
+
+    /// The one finished session the store is seeded with.
+    static func seedSession(catalog: DemoCatalog) -> SeedSessionBundle? {
+        guard let book = book("乡土中国", in: catalog) else { return nil }
+        return SeedSessionBundle(
+            book: book,
+            goal: "弄明白「差序格局」到底在说什么。",
+            turns: sessionTurns()
+        )
     }
 
     // MARK: Session (screenshot: -screen session)
@@ -337,7 +367,8 @@ enum DemoDraftBuilder {
             judgment: judgment,
             evidence: evidence,
             openQuestion: question,
-            transfer: ""
+            transfer: "",
+            bookID: book.id
         )
         card.title = ""
 

@@ -12,17 +12,23 @@ struct ShelfView: View {
                 greeting
 
                 if app.entries.isEmpty {
-                    RDEmptyState(
-                        icon: .book,
-                        title: "书架还是空的",
-                        message: "加一本你正在读的书。读完了，回来讲给我听。",
-                        actionTitle: "加一本书",
-                        actionIdentifier: "shelf.add.empty"
-                    ) {
-                        app.showAddBook = true
+                    if app.isBooting {
+                        bootPlaceholder
+                            .padding(.top, 24)
+                            .accessibilityIdentifier("shelf.loading")
+                    } else {
+                        RDEmptyState(
+                            icon: .book,
+                            title: "书架还是空的",
+                            message: "加一本你正在读的书。读完了，回来讲给我听。",
+                            actionTitle: "加一本书",
+                            actionIdentifier: "shelf.add.empty"
+                        ) {
+                            app.showAddBook = true
+                        }
+                        .padding(.top, 24)
+                        .accessibilityIdentifier("shelf.empty")
                     }
-                    .padding(.top, 24)
-                    .accessibilityIdentifier("shelf.empty")
                 } else {
                     if let book = app.readingEntries.first?.book {
                         readingSection(book)
@@ -123,6 +129,21 @@ struct ShelfView: View {
                 .foregroundStyle(RDColor.muted)
                 .padding(.top, 13)
         }
+    }
+
+    /// First frame only: the store is opening (and seeding on first run). Kept
+    /// to two lines so the shelf never looks broken while the database opens.
+    private var bootPlaceholder: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text("正在打开书架…")
+                .font(RDFont.serif(20, relativeTo: .title3))
+                .foregroundStyle(RDColor.ink)
+            Text("第一次启动会放好演示数据，只放一次。")
+                .font(RDFont.uiSmall)
+                .tracking(0.3)
+                .foregroundStyle(RDColor.muted)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     private var timeGreeting: String {

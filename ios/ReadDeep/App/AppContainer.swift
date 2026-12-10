@@ -73,16 +73,17 @@ enum KeyStatus: Equatable {
 
 // MARK: - Container
 
-/// Single injection point for the App: Core protocols, demo repository
-/// implementations, and the small amount of session/UI state the demo needs.
+/// Single injection point for the App: Core protocols, the runtime store, and
+/// the small amount of session/UI state the reader flow needs.
 @MainActor
 @Observable
 final class AppContainer {
-    // Core protocols (injected; a future merge swaps in the real Core actors)
-    let shelf: any ShelfRepository
-    let sessions: any SessionRepository
-    let cards: any CardRepository
-    let coachNotes: any CoachNoteRepository
+    // Core protocols. Assigned to the demo actors in `init` (SwiftUI builds the
+    // container synchronously) and swapped to `ReadDeepStore` by `bootstrap()`.
+    private(set) var shelf: any ShelfRepository
+    private(set) var sessions: any SessionRepository
+    private(set) var cards: any CardRepository
+    private(set) var coachNotes: any CoachNoteRepository
     let keyStore: any APIKeyStoring
     let catalog: DemoCatalog
 
@@ -91,11 +92,26 @@ final class AppContainer {
     let stageMachine: StageMachine
     let contextBuilder: ContextBuilder
 
-    // Concrete demo handles for demo-only helpers (progress, review records)
-    private let shelfStore: DemoShelfRepository
-    private let sessionStore: DemoSessionRepository
-    private let cardStore: DemoCardRepository
-    private let noteStore: DemoCoachNoteRepository
+    // MARK: Storage (SPEC v0.3 §4)
+
+    /// What the four protocol handles above actually are.
+    private(set) var storeBackend: StoreBackend = .ephemeral(reason: "not opened yet")
+    /// Non-nil only in `.demo`: the v0.1 in-memory repositories, kept so the
+    /// demo-only helpers stay reachable in the last-resort backend.
+    private var demoBackend: DemoBackend?
+    /// `Application Support/ReadDeep` once the store opened.
+    private(set) var supportDirectory: URL?
+    /// `…/readdeep.sqlite` (nil when the store fell back).
+    private(set) var databaseURL: URL?
+    /// True until the store opened + seeded, so the first frame is a light
+    /// placeholder instead of "书架还是空的".
+    private(set) var isBooting = true
+    /// Chapters advanced in this run.
+    ///
+    /// `ShelfRepository` has no progress writer (plan-v0.3 gap A), so the value
+    /// is display-only and resets on relaunch — the database keeps the store's
+    /// own `progressChapter`.
+    private var chapterOverlay: [UUID: Int] = [:]
 
     // MARK: Cached snapshots
 
@@ -103,6 +119,9 @@ final class AppContainer {
     private(set) var confirmedCards: [CardSnapshot] = []
     private(set) var drafts: [CardSnapshot] = []
     private(set) var notes: [CoachNoteSnapshot] = []
+    /// Display-only card metadata (book/chapter/sources/review). Core has no
+    /// fields for these, so they live in memory for this run; `card.bookID` is
+    /// preferred whenever the store can carry it back.
     private(set) var cardMeta: [UUID: DemoCardMeta] = [:]
     private(set) var versionsByCard: [UUID: [CardVersionSnapshot]] = [:]
     private(set) var exportURL: URL?
@@ -146,19 +165,14 @@ final class AppContainer {
     private var toastTask: Task<Void, Never>?
 
     init(screenshot: ScreenshotScreen?) {
-        let shelf = DemoShelfRepository()
-        let sessions = DemoSessionRepository()
-        let cards = DemoCardRepository()
-        let notes = DemoCoachNoteRepository()
-
-        self.shelfStore = shelf
-        self.sessionStore = sessions
-        self.cardStore = cards
-        self.noteStore = notes
-        self.shelf = shelf
-        self.sessions = sessions
-        self.cards = cards
-        self.coachNotes = notes
+        // Bootstrap happens later; until then the container is wired to the
+        // demo actors so every view model has something to talk to.
+        let demo = DemoBackend()
+        self.demoBackend = demo
+        self.shelf = demo.shelf
+        self.sessions = demo.sessions
+        self.cards = demo.cards
+        self.coachNotes = demo.notes
         self.keyStore = KeychainAPIKeyStore(service: Self.keychainService)
         self.moveLibrary = CoachMoveLibrary.builtIn()
         self.stageMachine = StageMachine()
@@ -213,12 +227,38 @@ final class AppContainer {
     func bootstrap() async {
         guard !didSeed else { return }
         didSeed = true
+        isBooting = true
         loadStoredKey()
+        await openStore()
+        await KeychainProbe.runIfRequested()
         if !ProcessInfo.processInfo.arguments.contains("-empty") {
-            await seedDemoData()
+            await seedIfNeeded()
         }
         await refreshAll()
+        isBooting = false
         await prepareScreenshot()
+    }
+
+    /// Opens the runtime store (SPEC v0.3 §4.1): SQLite on disk, then in-memory
+    /// as a fallback, then the demo actors. A degraded boot always toasts, so a
+    /// silent step-down is impossible.
+    private func openStore() async {
+        // Off the main actor: creating the SQLite store must not hold up the
+        // first frame (the shelf placeholder is already on screen).
+        let handle = await Task.detached(priority: .userInitiated) {
+            await AppStoreLoader.open()
+        }.value
+        shelf = handle.shelf
+        sessions = handle.sessions
+        cards = handle.cards
+        coachNotes = handle.notes
+        storeBackend = handle.backend
+        supportDirectory = handle.supportDirectory
+        databaseURL = handle.databaseURL
+        demoBackend = handle.demo
+        if let notice = handle.backend.notice {
+            showToast(notice)
+        }
     }
 
     /// Reads the key that belongs to the selected provider from the Keychain.
@@ -234,14 +274,86 @@ final class AppContainer {
         }
     }
 
-    private func seedDemoData() async {
+    /// Seeds the demo shelf exactly once: the "first run" test is the one SPEC
+    /// v0.3 §4.2 names — no shelf entries **and** no cards.
+    private func seedIfNeeded() async {
+        if let demo = demoBackend {
+            await seedDemoData(demo)
+            return
+        }
+        let existingEntries = (try? await shelf.entries()) ?? []
+        let existingCards = (try? await cards.cards(bookID: nil)) ?? []
+        guard existingEntries.isEmpty, existingCards.isEmpty else { return }
+        await seedStoreData()
+    }
+
+    /// First-run seed for the SQLite store — protocol calls only, no Core Data
+    /// access from the App.
+    private func seedStoreData() async {
         for seed in DemoSeed.shelfEntries(catalog: catalog) {
-            if let entry = try? await shelfStore.add(seed.book, status: seed.status) {
-                await shelfStore.setProgress(entryID: entry.id, chapter: seed.progress)
+            guard let entry = try? await shelf.add(seed.book) else { continue }
+            if seed.progress > 0 {
+                chapterOverlay[entry.id] = seed.progress
+            }
+            guard seed.status != .wantToRead else { continue }
+            do {
+                try await shelf.setStatus(entryID: entry.id, status: seed.status)
+            } catch {
+                showToast("演示书架没能按状态放好，先按想读留着。")
             }
         }
 
-        for seed in DemoSeed.confirmedCards(catalog: catalog) {
+        if let seed = DemoSeed.seedSession(catalog: catalog),
+           let created = try? await sessions.createSession(
+               bookID: seed.book.id,
+               goal: seed.goal,
+               profile: GenreTagMap.profile(for: seed.book)
+           ) {
+            for turn in seed.turns {
+                try? await sessions.append(turn, to: created.id)
+            }
+            if let lastStage = seed.turns.last(where: { $0.role == .assistant })?.stage {
+                try? await sessions.advanceStage(lastStage, for: created.id)
+            }
+            try? await sessions.finish(sessionID: created.id)
+        }
+
+        for seed in DemoSeed.confirmedCards(catalog: catalog).prefix(DemoSeed.confirmedCardSeedCount) {
+            try? await cards.saveDraft(seed.card, sourceTurnIDs: [])
+            _ = try? await cards.confirmDraft(cardID: seed.card.id)
+            cardMeta[seed.card.id] = seed.meta
+        }
+
+        let draft = DemoSeed.pendingDraft(catalog: catalog)
+        try? await cards.saveDraft(draft.card, sourceTurnIDs: [])
+        cardMeta[draft.card.id] = draft.meta
+
+        for note in DemoSeed.notes() {
+            try? await coachNotes.save(note)
+        }
+    }
+
+    /// Same seed through the demo actors, used only when the store is `.demo`.
+    private func seedDemoData(_ demo: DemoBackend) async {
+        for seed in DemoSeed.shelfEntries(catalog: catalog) {
+            if let entry = try? await demo.shelf.add(seed.book, status: seed.status) {
+                await demo.shelf.setProgress(entryID: entry.id, chapter: seed.progress)
+            }
+        }
+
+        if let seed = DemoSeed.seedSession(catalog: catalog),
+           let created = try? await demo.sessions.createSession(
+               bookID: seed.book.id,
+               goal: seed.goal,
+               profile: GenreTagMap.profile(for: seed.book)
+           ) {
+            for turn in seed.turns {
+                try? await demo.sessions.append(turn, to: created.id)
+            }
+            try? await demo.sessions.finish(sessionID: created.id)
+        }
+
+        for seed in DemoSeed.confirmedCards(catalog: catalog).prefix(DemoSeed.confirmedCardSeedCount) {
             try? await cards.saveDraft(seed.card, sourceTurnIDs: [])
             _ = try? await cards.confirmDraft(cardID: seed.card.id)
             cardMeta[seed.card.id] = seed.meta
@@ -346,11 +458,21 @@ final class AppContainer {
     // MARK: Refresh
 
     func refreshAll() async {
-        entries = (try? await shelf.entries()) ?? []
+        entries = ((try? await shelf.entries()) ?? []).map(withChapterOverlay)
         confirmedCards = (try? await cards.cards(bookID: nil)) ?? []
         drafts = (try? await cards.drafts()) ?? []
         notes = (try? await coachNotes.notes()) ?? []
         writeExportFile()
+    }
+
+    /// Applies the in-run chapter overlay (see `chapterOverlay`). The store's
+    /// own `progressChapter` is the floor; the overlay can only move forward.
+    private func withChapterOverlay(_ entry: ShelfEntrySnapshot) -> ShelfEntrySnapshot {
+        guard let chapter = chapterOverlay[entry.id],
+              chapter > entry.progressChapter else { return entry }
+        var copy = entry
+        copy.progressChapter = chapter
+        return copy
     }
 
     private func writeExportFile() {
@@ -402,7 +524,7 @@ final class AppContainer {
     }
 
     func meta(for cardID: UUID) -> DemoCardMeta {
-        cardMeta[cardID] ?? DemoCardMeta(
+        var meta = cardMeta[cardID] ?? DemoCardMeta(
             bookID: nil,
             bookTitle: "",
             chapterTitle: "",
@@ -412,11 +534,24 @@ final class AppContainer {
             reviewNote: nil,
             lastReviewedAt: nil
         )
+        // The store's own book association wins as soon as Core can carry it
+        // back (plan-v0.3 gap C); the in-memory meta is the fallback.
+        if let storedBookID = snapshot(for: cardID)?.bookID {
+            meta.bookID = storedBookID
+            if meta.bookTitle.isEmpty {
+                meta.bookTitle = book(forID: storedBookID)?.title ?? ""
+            }
+        }
+        return meta
+    }
+
+    private func snapshot(for cardID: UUID) -> CardSnapshot? {
+        confirmedCards.first { $0.id == cardID } ?? drafts.first { $0.id == cardID }
     }
 
     func cards(forBookID bookID: UUID?) -> [CardSnapshot] {
         guard let bookID else { return confirmedCards }
-        return confirmedCards.filter { meta(for: $0.id).bookID == bookID }
+        return confirmedCards.filter { ($0.bookID ?? meta(for: $0.id).bookID) == bookID }
     }
 
     var booksOnShelf: [BookSnapshot] {
@@ -434,7 +569,7 @@ final class AppContainer {
             return .readingLimitReached
         }
         do {
-            let entry = try await shelfStore.add(book, status: .wantToRead)
+            let entry = try await shelf.add(book)
             if status != .wantToRead {
                 do {
                     try await shelf.setStatus(entryID: entry.id, status: status)
@@ -482,7 +617,17 @@ final class AppContainer {
     }
 
     func advanceChapter(_ shelfEntry: ShelfEntrySnapshot) async {
-        _ = try? await shelfStore.advanceProgress(entryID: shelfEntry.id)
+        if let demo = demoBackend {
+            _ = try? await demo.shelf.advanceProgress(entryID: shelfEntry.id)
+        } else {
+            // Gap A: the protocol has no progress writer, so the chapter lives
+            // in `chapterOverlay` for this run only. Behaviour matches v0.2;
+            // the value does not survive relaunch.
+            let total = DemoChapters.total(for: shelfEntry.book)
+            let current = entry(forBookID: shelfEntry.book.id)?.progressChapter
+                ?? shelfEntry.progressChapter
+            chapterOverlay[shelfEntry.id] = min(current + 1, max(total - 1, 0))
+        }
         await refreshAll()
         let current = entry(forBookID: shelfEntry.book.id)?.progressChapter ?? shelfEntry.progressChapter
         let chapter = DemoChapters.title(for: shelfEntry.book, chapterIndex: current)
@@ -490,7 +635,12 @@ final class AppContainer {
     }
 
     func markFinished(_ shelfEntry: ShelfEntrySnapshot) async {
-        _ = try? await shelfStore.markFinished(entryID: shelfEntry.id)
+        if let demo = demoBackend {
+            _ = try? await demo.shelf.markFinished(entryID: shelfEntry.id)
+        } else {
+            try? await shelf.setStatus(entryID: shelfEntry.id, status: .finished)
+            chapterOverlay[shelfEntry.id] = max(DemoChapters.total(for: shelfEntry.book) - 1, 0)
+        }
         await refreshAll()
         showToast("《\(shelfEntry.book.title)》标为读完")
     }
@@ -504,12 +654,11 @@ final class AppContainer {
 
     // MARK: Session actions
 
-    /// The coach only needs the genre: the move bank's `subgenre` tags are
-    /// English method tags (fiction/poetry/drama/any) while the catalog uses
-    /// Chinese genre labels, so passing one filters out every move of that
-    /// genre (literature + 当代小说 → 0 candidates).
+    /// Maps the catalog's Chinese labels onto the coach-v1 tag domain
+    /// (`GenreTagMap`), so the move bank can filter by subgenre/mode instead of
+    /// rejecting every move because the label was Chinese.
     static func coachProfile(for book: BookSnapshot) -> ProfileContext {
-        ProfileContext(genre: book.genre)
+        GenreTagMap.profile(for: book)
     }
 
     func startSession(book: BookSnapshot) async {
@@ -538,7 +687,9 @@ final class AppContainer {
         let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { return }
         activeSession?.goal = trimmed
-        await sessionStore.setGoal(trimmed, for: active.id)
+        // Gap B: `SessionRepository` has no goal writer. The demo backend keeps
+        // it in memory; the store keeps the goal it was created with.
+        await demoBackend?.sessions.setGoal(trimmed, for: active.id)
     }
 
     func skipGoal() {
@@ -557,12 +708,15 @@ final class AppContainer {
         isThinking = true
         streamingText = ""
 
-        let context = buildContext(active: active, turns: sessionTurns)
+        var context = buildContext(active: active, turns: sessionTurns)
         let plan = candidatePlan(for: context.profile, from: context.stage)
+        // The plan may fall back to a profile without `mode` (see `candidatePlan`);
+        // the prompt and the candidates must describe the same profile.
+        context.profile = plan.profile
 
         do {
             guard !plan.moves.isEmpty else {
-                throw CoreError.invalidContext("no candidates for \(context.profile.genre.rawValue)")
+                throw CoreError.invalidContext("no candidates for \(plan.profile.genre.rawValue)")
             }
             let result = try await coach.respond(context: context, candidates: plan.moves)
             await reveal(result)
@@ -583,21 +737,39 @@ final class AppContainer {
     /// capsule advance. The bank is sparse, so empty stages are skipped
     /// (`practical`/`science` have no `clarify` moves, `mathematics` no
     /// `challenge`).
+    ///
+    /// A mapped `mode` narrows the bank further, so the plan is retried once
+    /// without it when the narrowed profile has no candidates ahead of the
+    /// reader. That keeps `practical`/`science` from getting stuck: the filter
+    /// can only make the plan *different*, never permanently empty.
     private func candidatePlan(
         for profile: ProfileContext,
         from current: ReadingStage
-    ) -> (stage: ReadingStage, moves: [CoachMove]) {
+    ) -> (profile: ProfileContext, stage: ReadingStage, moves: [CoachMove]) {
+        if let plan = forwardPlan(for: profile, from: current) { return plan }
+        if profile.mode != nil {
+            var relaxed = profile
+            relaxed.mode = nil
+            if let plan = forwardPlan(for: relaxed, from: current) { return plan }
+        }
+        return (profile, current, [])
+    }
+
+    private func forwardPlan(
+        for profile: ProfileContext,
+        from current: ReadingStage
+    ) -> (profile: ProfileContext, stage: ReadingStage, moves: [CoachMove])? {
         let forward = [1, 2].compactMap { delta in
             ReadingStage.allCases.first { $0.order == current.order + delta }
         }
         for stage in forward {
             let moves = moveLibrary.candidates(for: profile, stage: stage, limit: 5)
-            if !moves.isEmpty { return (stage, moves) }
+            if !moves.isEmpty { return (profile, stage, moves) }
         }
         let here = moveLibrary.candidates(for: profile, stage: current, limit: 5)
-        if !here.isEmpty { return (current, here) }
+        if !here.isEmpty { return (profile, current, here) }
         let wrapUp = moveLibrary.candidates(for: profile, stage: .internalize, limit: 5)
-        return wrapUp.isEmpty ? (current, []) : (.internalize, wrapUp)
+        return wrapUp.isEmpty ? nil : (profile, .internalize, wrapUp)
     }
 
     /// Types the coach's words out character by character. The content is
@@ -877,10 +1049,28 @@ final class AppContainer {
     }
 
     func clearAllData() async {
-        await shelfStore.removeAll()
-        await sessionStore.removeAll()
-        await cardStore.removeAll()
-        await noteStore.removeAll()
+        if let demo = demoBackend {
+            await demo.shelf.removeAll()
+            await demo.sessions.removeAll()
+            await demo.cards.removeAll()
+            await demo.notes.removeAll()
+        } else {
+            // No bulk delete in the contracts, so walk the snapshots. Sessions
+            // have no delete entry at all (plan-v0.3 gap B): past transcripts
+            // stay in the database, the reader just stops seeing them.
+            for entry in (try? await shelf.entries()) ?? [] {
+                try? await shelf.remove(entryID: entry.id)
+            }
+            let allCards = ((try? await cards.cards(bookID: nil)) ?? [])
+                + ((try? await cards.drafts()) ?? [])
+            for card in allCards {
+                try? await cards.deleteCard(cardID: card.id)
+            }
+            for note in (try? await coachNotes.notes()) ?? [] {
+                try? await coachNotes.remove(id: note.id)
+            }
+        }
+        chapterOverlay = [:]
         activeSession = nil
         presentedDraft = nil
         cardMeta = [:]
