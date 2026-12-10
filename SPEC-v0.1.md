@@ -97,12 +97,13 @@ xcrun simctl io 278C8585-8633-4061-B856-9F7CC235C5C0 screenshot build/screens/la
 
 `canTransition(from:to:)` 为真当且仅当：
 
+0. **`from == .internalize` 时，只有 `to == .internalize` 为真**（内化是终点）；或
 1. `from == to`；或
 2. `to == .internalize`（任何阶段可直接收束）；或
 3. `to.order - from.order ∈ {1, 2}`（前进 1–2 步）；或
 4. `from.order - to.order == 1`（后退 1 步）。
 
-其他一律 false（`internalize` 不能回到任何阶段，除自身）。
+其他一律 false。
 
 `resolve(current:proposed:)`：合法返回 `proposed`，非法返回 `current`。
 
