@@ -1,3 +1,4 @@
+import CoreData
 import Foundation
 
 // =============================================================================
@@ -16,96 +17,763 @@ public actor ReadDeepStore: ShelfRepository, SessionRepository, CardRepository, 
         case onDisk(url: URL)
     }
 
+    private let managedContext: NSManagedObjectContext
+    private let coordinator: NSPersistentStoreCoordinator
+
     public init(mode: Mode = .inMemory) async throws {
-        throw CoreError.notImplemented("ReadDeepStore.init") // STUB
+        let coordinator = NSPersistentStoreCoordinator(managedObjectModel: ReadDeepModel.make())
+        let storeType: String
+        let storeURL: URL?
+        switch mode {
+        case .inMemory:
+            storeType = NSInMemoryStoreType
+            storeURL = nil
+        case .onDisk(let url):
+            storeType = NSSQLiteStoreType
+            storeURL = url
+        }
+        try coordinator.addPersistentStore(
+            ofType: storeType,
+            configurationName: nil,
+            at: storeURL,
+            options: nil
+        )
+
+        let context = NSManagedObjectContext(concurrencyType: .privateQueueConcurrencyType)
+        context.persistentStoreCoordinator = coordinator
+        self.coordinator = coordinator
+        self.managedContext = context
     }
 
-    // ShelfRepository
-    public func entries() async throws -> [ShelfEntrySnapshot] { [] }
-    public func add(_ book: BookSnapshot) async throws -> ShelfEntrySnapshot { throw CoreError.notImplemented("add") }
-    public func setStatus(entryID: UUID, status: ShelfStatus) async throws {}
-    public func remove(entryID: UUID) async throws {}
+    // MARK: ShelfRepository
 
-    // SessionRepository
+    public func entries() async throws -> [ShelfEntrySnapshot] {
+        try withContext { context in
+            let entries: [ReadDeepShelfEntry] = try fetch(
+                ReadDeepShelfEntry.self,
+                entity: "ShelfEntry",
+                context: context,
+                sort: [NSSortDescriptor(key: "createdAt", ascending: true)]
+            )
+            return entries.compactMap(\.snapshot)
+        }
+    }
+
+    public func add(_ book: BookSnapshot) async throws -> ShelfEntrySnapshot {
+        try withContext { context in
+            let existing: [ReadDeepShelfEntry] = try fetch(
+                ReadDeepShelfEntry.self,
+                entity: "ShelfEntry",
+                context: context,
+                predicate: NSPredicate(format: "book.id == %@", book.id.uuidString)
+            )
+            if let entry = existing.first, let snapshot = entry.snapshot {
+                return snapshot
+            }
+
+            let bookEntity = try upsertBook(book, context: context)
+            let entry = try insert(ReadDeepShelfEntry.self, entity: "ShelfEntry", context: context)
+            entry.id = UUID().uuidString
+            entry.status = ShelfStatus.wantToRead.rawValue
+            entry.progressChapter = 0
+            entry.createdAt = Date()
+            entry.book = bookEntity
+            try save(context)
+            guard let snapshot = entry.snapshot else {
+                throw CoreError.invalidContext("shelf entry lost its book")
+            }
+            return snapshot
+        }
+    }
+
+    public func setStatus(entryID: UUID, status: ShelfStatus) async throws {
+        try withContext { context in
+            let matches: [ReadDeepShelfEntry] = try fetch(
+                ReadDeepShelfEntry.self,
+                entity: "ShelfEntry",
+                context: context,
+                predicate: NSPredicate(format: "id == %@", entryID.uuidString)
+            )
+            guard let entry = matches.first else {
+                throw ShelfError.entryNotFound(entryID)
+            }
+            if status == .reading, entry.status != ShelfStatus.reading.rawValue {
+                let limit = SessionLimits.default.maxActiveBooks
+                let active: [ReadDeepShelfEntry] = try fetch(
+                    ReadDeepShelfEntry.self,
+                    entity: "ShelfEntry",
+                    context: context,
+                    predicate: NSPredicate(format: "status == %@", ShelfStatus.reading.rawValue)
+                )
+                guard active.count < limit else {
+                    throw ShelfError.activeReadingLimitReached(limit: limit)
+                }
+            }
+            entry.status = status.rawValue
+            try save(context)
+        }
+    }
+
+    public func remove(entryID: UUID) async throws {
+        try withContext { context -> Void in
+            let matches: [ReadDeepShelfEntry] = try fetch(
+                ReadDeepShelfEntry.self,
+                entity: "ShelfEntry",
+                context: context,
+                predicate: NSPredicate(format: "id == %@", entryID.uuidString)
+            )
+            guard let entry = matches.first else { return }
+            context.delete(entry)
+            try save(context)
+        }
+    }
+
+    // MARK: SessionRepository
+
     public func createSession(bookID: UUID, goal: String?, profile: ProfileContext) async throws -> SessionSnapshot {
-        throw CoreError.notImplemented("createSession")
+        try withContext { context in
+            let book: ReadDeepBook
+            if let existing = try findBook(id: bookID, context: context) {
+                book = existing
+            } else {
+                book = try makePlaceholderBook(id: bookID, context: context)
+            }
+            let session = try insert(ReadDeepSession.self, entity: "ReadingSession", context: context)
+            session.id = UUID().uuidString
+            session.bookID = bookID.uuidString
+            session.goal = goal
+            session.profileJSON = ReadDeepSession.encodeProfile(profile)
+            session.stage = ReadingStage.retell.rawValue
+            session.turnCount = 0
+            session.isFinished = false
+            session.createdAt = Date()
+            session.book = book
+            try save(context)
+            return session.snapshot
+        }
     }
-    public func session(id: UUID) async throws -> SessionSnapshot? { nil }
-    public func append(_ turn: TurnSnapshot, to sessionID: UUID) async throws {}
-    public func turns(in sessionID: UUID) async throws -> [TurnSnapshot] { [] }
-    public func advanceStage(_ stage: ReadingStage, for sessionID: UUID) async throws {}
-    public func finish(sessionID: UUID) async throws {}
 
-    // CardRepository
-    public func cards(bookID: UUID?) async throws -> [CardSnapshot] { [] }
-    public func drafts() async throws -> [CardSnapshot] { [] }
-    public func saveDraft(_ card: CardSnapshot, sourceTurnIDs: [UUID]) async throws {}
-    public func confirmDraft(cardID: UUID) async throws -> CardSnapshot { throw CoreError.notImplemented("confirmDraft") }
+    public func session(id: UUID) async throws -> SessionSnapshot? {
+        try withContext { context in
+            let matches: [ReadDeepSession] = try fetch(
+                ReadDeepSession.self,
+                entity: "ReadingSession",
+                context: context,
+                predicate: NSPredicate(format: "id == %@", id.uuidString)
+            )
+            return matches.first?.snapshot
+        }
+    }
+
+    public func append(_ turn: TurnSnapshot, to sessionID: UUID) async throws {
+        try withContext { context -> Void in
+            let matches: [ReadDeepSession] = try fetch(
+                ReadDeepSession.self,
+                entity: "ReadingSession",
+                context: context,
+                predicate: NSPredicate(format: "id == %@", sessionID.uuidString)
+            )
+            guard let session = matches.first else { return }
+            let existing: [ReadDeepTurn] = try fetch(
+                ReadDeepTurn.self,
+                entity: "Turn",
+                context: context,
+                predicate: NSPredicate(format: "session.id == %@", sessionID.uuidString)
+            )
+            let entity = try insert(ReadDeepTurn.self, entity: "Turn", context: context)
+            entity.id = turn.id.uuidString
+            entity.role = turn.role.rawValue
+            entity.content = turn.content
+            entity.status = turn.status.rawValue
+            entity.stage = turn.stage?.rawValue
+            entity.createdAt = turn.createdAt
+            entity.sortIndex = Int32(existing.count)
+            entity.session = session
+            session.turnCount = Int32(existing.count + 1)
+            try save(context)
+        }
+    }
+
+    public func turns(in sessionID: UUID) async throws -> [TurnSnapshot] {
+        try withContext { context in
+            let turns: [ReadDeepTurn] = try fetch(
+                ReadDeepTurn.self,
+                entity: "Turn",
+                context: context,
+                predicate: NSPredicate(format: "session.id == %@", sessionID.uuidString),
+                sort: [NSSortDescriptor(key: "sortIndex", ascending: true)]
+            )
+            return turns.map(\.snapshot)
+        }
+    }
+
+    public func advanceStage(_ stage: ReadingStage, for sessionID: UUID) async throws {
+        try withContext { context -> Void in
+            guard let session = try findSession(id: sessionID, context: context) else { return }
+            session.stage = stage.rawValue
+            try save(context)
+        }
+    }
+
+    public func finish(sessionID: UUID) async throws {
+        try withContext { context -> Void in
+            guard let session = try findSession(id: sessionID, context: context) else { return }
+            session.isFinished = true
+            try save(context)
+        }
+    }
+
+    // MARK: CardRepository
+
+    /// `bookID` cannot be honoured yet: `CardSnapshot` carries no book id and
+    /// `saveDraft` does not receive one, so filtering here would silently hide
+    /// every confirmed card. Both the in-memory and Core Data stores return all
+    /// confirmed cards for v0.1.
+    public func cards(bookID: UUID?) async throws -> [CardSnapshot] {
+        try withContext { context in
+            let cards: [ReadDeepThoughtCard] = try fetch(
+                ReadDeepThoughtCard.self,
+                entity: "ThoughtCard",
+                context: context,
+                predicate: NSPredicate(format: "status == %@ AND deletedAt == nil", Self.confirmedStatus),
+                sort: [NSSortDescriptor(key: "createdAt", ascending: false)]
+            )
+            return cards.map(\.snapshot)
+        }
+    }
+
+    public func drafts() async throws -> [CardSnapshot] {
+        try withContext { context in
+            let cards: [ReadDeepThoughtCard] = try fetch(
+                ReadDeepThoughtCard.self,
+                entity: "ThoughtCard",
+                context: context,
+                predicate: NSPredicate(format: "status == %@ AND deletedAt == nil", Self.draftStatus),
+                sort: [NSSortDescriptor(key: "createdAt", ascending: false)]
+            )
+            return cards.map(\.snapshot)
+        }
+    }
+
+    public func saveDraft(_ card: CardSnapshot, sourceTurnIDs: [UUID]) async throws {
+        try withContext { context -> Void in
+            let sourceJSON = Self.encodeTurnIDs(sourceTurnIDs)
+            if let existing = try findCard(id: card.id, context: context) {
+                existing.apply(card)
+                existing.status = Self.draftStatus
+                existing.sourceTurnIDsJSON = sourceJSON
+            } else {
+                let entity = try insert(ReadDeepThoughtCard.self, entity: "ThoughtCard", context: context)
+                entity.id = card.id.uuidString
+                entity.createdAt = Date()
+                entity.apply(card)
+                entity.status = Self.draftStatus
+                entity.sourceTurnIDsJSON = sourceJSON
+            }
+            try save(context)
+        }
+    }
+
+    public func confirmDraft(cardID: UUID) async throws -> CardSnapshot {
+        try withContext { context in
+            guard let card = try findCard(id: cardID, context: context), card.deletedAt == nil else {
+                throw CoreError.invalidContext("draft not found: \(cardID)")
+            }
+            card.status = Self.confirmedStatus
+            card.confirmedAt = card.confirmedAt ?? Date()
+            card.version = 1
+            let versions = try existingVersions(of: cardID, context: context)
+            if versions.isEmpty {
+                let version = try insert(ReadDeepCardVersion.self, entity: "CardVersion", context: context)
+                version.id = UUID().uuidString
+                version.cardID = cardID.uuidString
+                version.parentVersionID = nil
+                version.contentHash = CardDraftValidator().contentHash(of: card.snapshot)
+                version.deviceID = Self.localDeviceID
+                version.snapshotJSON = ReadDeepCardVersion.encodeSnapshot(card.snapshot)
+                version.sortIndex = 0
+                version.createdAt = Date()
+                version.card = card
+            }
+            try save(context)
+            return card.snapshot
+        }
+    }
+
     public func editCard(cardID: UUID, with content: CardSnapshot, deviceID: String) async throws -> CardSnapshot {
-        throw CoreError.notImplemented("editCard")
-    }
-    public func versions(of cardID: UUID) async throws -> [CardVersionSnapshot] { [] }
-    public func review(cardID: UUID, versionID: UUID, stance: ReviewStance, note: String?) async throws {}
-    public func deleteCard(cardID: UUID) async throws {}
+        try withContext { context in
+            guard let card = try findCard(id: cardID, context: context),
+                  card.deletedAt == nil,
+                  card.status == Self.confirmedStatus
+            else {
+                throw CoreError.invalidContext("confirmed card not found: \(cardID)")
+            }
+            let versions = try existingVersions(of: cardID, context: context)
+            let parent = versions.last
+            let nextVersion = (parent?.snapshot.snapshot.version ?? Int(card.version)) + 1
 
-    // CoachNoteRepository
-    public func notes() async throws -> [CoachNoteSnapshot] { [] }
-    public func save(_ note: CoachNoteSnapshot) async throws {}
-    public func remove(id: UUID) async throws {}
+            var updated = content
+            updated.id = cardID
+            updated.version = nextVersion
+            card.apply(updated)
+
+            let entity = try insert(ReadDeepCardVersion.self, entity: "CardVersion", context: context)
+            entity.id = UUID().uuidString
+            entity.cardID = cardID.uuidString
+            entity.parentVersionID = parent?.id
+            entity.contentHash = CardDraftValidator().contentHash(of: updated)
+            entity.deviceID = deviceID
+            entity.snapshotJSON = ReadDeepCardVersion.encodeSnapshot(updated)
+            entity.sortIndex = Int32(versions.count)
+            entity.createdAt = Date()
+            entity.card = card
+            try save(context)
+            return updated
+        }
+    }
+
+    public func versions(of cardID: UUID) async throws -> [CardVersionSnapshot] {
+        try withContext { context in
+            try existingVersions(of: cardID, context: context).map(\.snapshot)
+        }
+    }
+
+    public func review(cardID: UUID, versionID: UUID, stance: ReviewStance, note: String?) async throws {
+        try withContext { context -> Void in
+            let event = try insert(ReadDeepReviewEvent.self, entity: "ReviewEvent", context: context)
+            event.id = UUID().uuidString
+            event.cardID = cardID.uuidString
+            event.versionID = versionID.uuidString
+            event.stance = stance.rawValue
+            event.note = note
+            event.createdAt = Date()
+            try save(context)
+        }
+    }
+
+    public func deleteCard(cardID: UUID) async throws {
+        try withContext { context -> Void in
+            guard let card = try findCard(id: cardID, context: context) else { return }
+            card.deletedAt = Date()
+            try save(context)
+        }
+    }
+
+    // MARK: CoachNoteRepository
+
+    public func notes() async throws -> [CoachNoteSnapshot] {
+        try withContext { context in
+            let notes: [ReadDeepCoachNote] = try fetch(
+                ReadDeepCoachNote.self,
+                entity: "CoachNote",
+                context: context,
+                sort: [NSSortDescriptor(key: "createdAt", ascending: true)]
+            )
+            return notes.map(\.snapshot)
+        }
+    }
+
+    public func save(_ note: CoachNoteSnapshot) async throws {
+        try withContext { context -> Void in
+            let matches: [ReadDeepCoachNote] = try fetch(
+                ReadDeepCoachNote.self,
+                entity: "CoachNote",
+                context: context,
+                predicate: NSPredicate(format: "id == %@", note.id.uuidString)
+            )
+            let entity: ReadDeepCoachNote
+            if let existing = matches.first {
+                entity = existing
+            } else {
+                let created = try insert(ReadDeepCoachNote.self, entity: "CoachNote", context: context)
+                created.id = note.id.uuidString
+                created.createdAt = Date()
+                entity = created
+            }
+            entity.text = note.text
+            entity.enabled = note.enabled
+            try save(context)
+        }
+    }
+
+    public func remove(id: UUID) async throws {
+        try withContext { context -> Void in
+            let matches: [ReadDeepCoachNote] = try fetch(
+                ReadDeepCoachNote.self,
+                entity: "CoachNote",
+                context: context,
+                predicate: NSPredicate(format: "id == %@", id.uuidString)
+            )
+            guard let note = matches.first else { return }
+            context.delete(note)
+            try save(context)
+        }
+    }
+
+    // MARK: Core Data plumbing
+
+    private static let confirmedStatus = "confirmed"
+    private static let draftStatus = "draft"
+    private static let localDeviceID = "local"
+
+    private func withContext<T>(_ work: (NSManagedObjectContext) throws -> T) throws -> T {
+        var outcome: Result<T, Error>?
+        managedContext.performAndWait {
+            outcome = Result { try work(managedContext) }
+        }
+        guard let outcome else {
+            throw CoreError.invalidContext("core data context did not run")
+        }
+        return try outcome.get()
+    }
+
+    private func fetch<T: NSManagedObject>(
+        _ type: T.Type,
+        entity: String,
+        context: NSManagedObjectContext,
+        predicate: NSPredicate? = nil,
+        sort: [NSSortDescriptor] = []
+    ) throws -> [T] {
+        let request = NSFetchRequest<NSManagedObject>(entityName: entity)
+        request.predicate = predicate
+        request.sortDescriptors = sort
+        return try context.fetch(request).compactMap { $0 as? T }
+    }
+
+    private func insert<T: NSManagedObject>(
+        _ type: T.Type,
+        entity: String,
+        context: NSManagedObjectContext
+    ) throws -> T {
+        guard let object = NSEntityDescription.insertNewObject(forEntityName: entity, into: context) as? T else {
+            throw CoreError.invalidContext("cannot insert \(entity)")
+        }
+        return object
+    }
+
+    private func save(_ context: NSManagedObjectContext) throws {
+        guard context.hasChanges else { return }
+        try context.save()
+    }
+
+    private func findBook(id: UUID, context: NSManagedObjectContext) throws -> ReadDeepBook? {
+        try fetch(
+            ReadDeepBook.self,
+            entity: "Book",
+            context: context,
+            predicate: NSPredicate(format: "id == %@", id.uuidString)
+        ).first
+    }
+
+    private func findSession(id: UUID, context: NSManagedObjectContext) throws -> ReadDeepSession? {
+        try fetch(
+            ReadDeepSession.self,
+            entity: "ReadingSession",
+            context: context,
+            predicate: NSPredicate(format: "id == %@", id.uuidString)
+        ).first
+    }
+
+    private func findCard(id: UUID, context: NSManagedObjectContext) throws -> ReadDeepThoughtCard? {
+        try fetch(
+            ReadDeepThoughtCard.self,
+            entity: "ThoughtCard",
+            context: context,
+            predicate: NSPredicate(format: "id == %@", id.uuidString)
+        ).first
+    }
+
+    private func existingVersions(
+        of cardID: UUID,
+        context: NSManagedObjectContext
+    ) throws -> [ReadDeepCardVersion] {
+        try fetch(
+            ReadDeepCardVersion.self,
+            entity: "CardVersion",
+            context: context,
+            predicate: NSPredicate(format: "cardID == %@", cardID.uuidString),
+            sort: [NSSortDescriptor(key: "sortIndex", ascending: true)]
+        )
+    }
+
+    private func upsertBook(_ snapshot: BookSnapshot, context: NSManagedObjectContext) throws -> ReadDeepBook {
+        let book: ReadDeepBook
+        if let existing = try findBook(id: snapshot.id, context: context) {
+            book = existing
+        } else {
+            let created = try insert(ReadDeepBook.self, entity: "Book", context: context)
+            created.id = snapshot.id.uuidString
+            created.createdAt = Date()
+            book = created
+        }
+        book.title = snapshot.title
+        book.author = snapshot.author
+        book.genre = snapshot.genre.rawValue
+        book.subgenre = snapshot.subgenre
+        book.isbn = snapshot.isbn
+        book.workKey = snapshot.workKey
+        book.pinyin = snapshot.pinyin
+        book.pinyinInitials = snapshot.pinyinInitials
+        book.hotScore = snapshot.hotScore
+        return book
+    }
+
+    private func makePlaceholderBook(id: UUID, context: NSManagedObjectContext) throws -> ReadDeepBook {
+        let book = try insert(ReadDeepBook.self, entity: "Book", context: context)
+        book.id = id.uuidString
+        book.title = ""
+        book.author = ""
+        book.genre = GenreProfile.practical.rawValue
+        book.hotScore = 0
+        book.createdAt = Date()
+        return book
+    }
+
+    private static func encodeTurnIDs(_ ids: [UUID]) -> String {
+        guard let data = try? JSONEncoder().encode(ids.map(\.uuidString)),
+              let json = String(data: data, encoding: .utf8)
+        else {
+            return "[]"
+        }
+        return json
+    }
 }
 
 // MARK: - In-memory doubles
 
 public actor InMemoryShelfRepository: ShelfRepository {
-    public init(books: [BookSnapshot] = []) {}
+    private let activeReadingLimit: Int
+    private var storedEntries: [ShelfEntrySnapshot] = []
 
-    public func entries() async throws -> [ShelfEntrySnapshot] { [] }
-    public func add(_ book: BookSnapshot) async throws -> ShelfEntrySnapshot {
-        throw CoreError.notImplemented("InMemoryShelfRepository.add")
+    public init(books: [BookSnapshot] = []) {
+        self.activeReadingLimit = SessionLimits.default.maxActiveBooks
+        self.storedEntries = books.map {
+            ShelfEntrySnapshot(book: $0, status: .wantToRead)
+        }
     }
-    public func setStatus(entryID: UUID, status: ShelfStatus) async throws {}
-    public func remove(entryID: UUID) async throws {}
+
+    public func entries() async throws -> [ShelfEntrySnapshot] {
+        storedEntries
+    }
+
+    public func add(_ book: BookSnapshot) async throws -> ShelfEntrySnapshot {
+        if let existing = storedEntries.first(where: { $0.book.id == book.id }) {
+            return existing
+        }
+        let entry = ShelfEntrySnapshot(book: book, status: .wantToRead)
+        storedEntries.append(entry)
+        return entry
+    }
+
+    public func setStatus(entryID: UUID, status: ShelfStatus) async throws {
+        guard let index = storedEntries.firstIndex(where: { $0.id == entryID }) else {
+            throw ShelfError.entryNotFound(entryID)
+        }
+        if status == .reading, storedEntries[index].status != .reading {
+            let activeCount = storedEntries.filter { $0.status == .reading }.count
+            guard activeCount < activeReadingLimit else {
+                throw ShelfError.activeReadingLimitReached(limit: activeReadingLimit)
+            }
+        }
+        storedEntries[index].status = status
+    }
+
+    public func remove(entryID: UUID) async throws {
+        storedEntries.removeAll { $0.id == entryID }
+    }
 }
 
 public actor InMemorySessionRepository: SessionRepository {
+    private var sessions: [UUID: SessionSnapshot] = [:]
+    private var storedTurns: [UUID: [TurnSnapshot]] = [:]
+
     public init() {}
 
     public func createSession(bookID: UUID, goal: String?, profile: ProfileContext) async throws -> SessionSnapshot {
-        throw CoreError.notImplemented("InMemorySessionRepository.createSession")
+        let session = SessionSnapshot(bookID: bookID, goal: goal, profile: profile)
+        sessions[session.id] = session
+        storedTurns[session.id] = []
+        return session
     }
-    public func session(id: UUID) async throws -> SessionSnapshot? { nil }
-    public func append(_ turn: TurnSnapshot, to sessionID: UUID) async throws {}
-    public func turns(in sessionID: UUID) async throws -> [TurnSnapshot] { [] }
-    public func advanceStage(_ stage: ReadingStage, for sessionID: UUID) async throws {}
-    public func finish(sessionID: UUID) async throws {}
+
+    public func session(id: UUID) async throws -> SessionSnapshot? {
+        sessions[id]
+    }
+
+    public func append(_ turn: TurnSnapshot, to sessionID: UUID) async throws {
+        var bucket = storedTurns[sessionID] ?? []
+        bucket.append(turn)
+        storedTurns[sessionID] = bucket
+        if var session = sessions[sessionID] {
+            session.turnCount = bucket.count
+            sessions[sessionID] = session
+        }
+    }
+
+    public func turns(in sessionID: UUID) async throws -> [TurnSnapshot] {
+        storedTurns[sessionID] ?? []
+    }
+
+    public func advanceStage(_ stage: ReadingStage, for sessionID: UUID) async throws {
+        guard var session = sessions[sessionID] else { return }
+        session.stage = stage
+        sessions[sessionID] = session
+    }
+
+    public func finish(sessionID: UUID) async throws {
+        guard var session = sessions[sessionID] else { return }
+        session.isFinished = true
+        sessions[sessionID] = session
+    }
 }
 
 public actor InMemoryCardRepository: CardRepository {
+    private struct Draft {
+        var card: CardSnapshot
+        var sourceTurnIDs: [UUID]
+    }
+
+    private struct Review {
+        var cardID: UUID
+        var versionID: UUID
+        var stance: ReviewStance
+        var note: String?
+    }
+
+    private static let localDeviceID = "local"
+
+    private var draftsByID: [UUID: Draft] = [:]
+    private var draftOrder: [UUID] = []
+    private var confirmedByID: [UUID: CardSnapshot] = [:]
+    private var confirmedOrder: [UUID] = []
+    private var versionsByCardID: [UUID: [CardVersionSnapshot]] = [:]
+    private var reviews: [Review] = []
+    private var deletedCardIDs: Set<UUID> = []
+
     public init() {}
 
-    public func cards(bookID: UUID?) async throws -> [CardSnapshot] { [] }
-    public func drafts() async throws -> [CardSnapshot] { [] }
-    public func saveDraft(_ card: CardSnapshot, sourceTurnIDs: [UUID]) async throws {}
-    public func confirmDraft(cardID: UUID) async throws -> CardSnapshot { throw CoreError.notImplemented("confirmDraft") }
-    public func editCard(cardID: UUID, with content: CardSnapshot, deviceID: String) async throws -> CardSnapshot {
-        throw CoreError.notImplemented("editCard")
+    public func cards(bookID: UUID?) async throws -> [CardSnapshot] {
+        confirmedOrder
+            .reversed()
+            .compactMap { confirmedByID[$0] }
+            .filter { !deletedCardIDs.contains($0.id) }
     }
-    public func versions(of cardID: UUID) async throws -> [CardVersionSnapshot] { [] }
-    public func review(cardID: UUID, versionID: UUID, stance: ReviewStance, note: String?) async throws {}
-    public func deleteCard(cardID: UUID) async throws {}
+
+    public func drafts() async throws -> [CardSnapshot] {
+        draftOrder
+            .reversed()
+            .compactMap { draftsByID[$0]?.card }
+    }
+
+    public func saveDraft(_ card: CardSnapshot, sourceTurnIDs: [UUID]) async throws {
+        if draftsByID[card.id] == nil {
+            draftOrder.append(card.id)
+        }
+        draftsByID[card.id] = Draft(card: card, sourceTurnIDs: sourceTurnIDs)
+    }
+
+    public func confirmDraft(cardID: UUID) async throws -> CardSnapshot {
+        guard let draft = draftsByID.removeValue(forKey: cardID) else {
+            throw CoreError.invalidContext("draft not found: \(cardID)")
+        }
+        draftOrder.removeAll { $0 == cardID }
+
+        var confirmed = draft.card
+        confirmed.version = 1
+        confirmedByID[cardID] = confirmed
+        confirmedOrder.append(cardID)
+        deletedCardIDs.remove(cardID)
+
+        let version = CardVersionSnapshot(
+            cardID: cardID,
+            parentVersionID: nil,
+            contentHash: CardDraftValidator().contentHash(of: confirmed),
+            deviceID: Self.localDeviceID,
+            snapshot: confirmed
+        )
+        versionsByCardID[cardID] = [version]
+        return confirmed
+    }
+
+    public func editCard(cardID: UUID, with content: CardSnapshot, deviceID: String) async throws -> CardSnapshot {
+        guard let existing = confirmedByID[cardID], !deletedCardIDs.contains(cardID) else {
+            throw CoreError.invalidContext("confirmed card not found: \(cardID)")
+        }
+        let existingVersions = versionsByCardID[cardID] ?? []
+        let parent = existingVersions.last
+
+        var updated = content
+        updated.id = cardID
+        updated.version = (parent?.snapshot.version ?? existing.version) + 1
+        confirmedByID[cardID] = updated
+
+        let version = CardVersionSnapshot(
+            cardID: cardID,
+            parentVersionID: parent?.id,
+            contentHash: CardDraftValidator().contentHash(of: updated),
+            deviceID: deviceID,
+            snapshot: updated
+        )
+        versionsByCardID[cardID, default: []].append(version)
+        return updated
+    }
+
+    public func versions(of cardID: UUID) async throws -> [CardVersionSnapshot] {
+        versionsByCardID[cardID] ?? []
+    }
+
+    public func review(cardID: UUID, versionID: UUID, stance: ReviewStance, note: String?) async throws {
+        reviews.append(Review(cardID: cardID, versionID: versionID, stance: stance, note: note))
+    }
+
+    public func deleteCard(cardID: UUID) async throws {
+        deletedCardIDs.insert(cardID)
+    }
 }
 
 public actor InMemoryCoachNoteRepository: CoachNoteRepository {
+    private var notesByID: [UUID: CoachNoteSnapshot] = [:]
+    private var noteOrder: [UUID] = []
+
     public init() {}
 
-    public func notes() async throws -> [CoachNoteSnapshot] { [] }
-    public func save(_ note: CoachNoteSnapshot) async throws {}
-    public func remove(id: UUID) async throws {}
+    public func notes() async throws -> [CoachNoteSnapshot] {
+        noteOrder.compactMap { notesByID[$0] }
+    }
+
+    public func save(_ note: CoachNoteSnapshot) async throws {
+        if notesByID[note.id] == nil {
+            noteOrder.append(note.id)
+        }
+        notesByID[note.id] = note
+    }
+
+    public func remove(id: UUID) async throws {
+        notesByID.removeValue(forKey: id)
+        noteOrder.removeAll { $0 == id }
+    }
 }
 
 public actor InMemoryAnalytics: EventLogging {
+    /// PRD v0.5.3 §9.1 whitelist: no content, no book titles, no keys.
+    private static let allowedPropKeys: Set<String> = [
+        "error_code", "model", "latency_bucket", "duration_bucket", "outcome",
+        "provider", "mode", "reason", "stage",
+    ]
+
+    private var records: [AnalyticsRecord] = []
+
     public init() {}
 
-    public func log(_ name: AnalyticsEventName, props: [String: String]) async {}
-    public func all() async -> [AnalyticsRecord] { [] }
+    public func log(_ name: AnalyticsEventName, props: [String: String]) async {
+        let sanitized = props.reduce(into: [String: String]()) { result, pair in
+            guard Self.allowedPropKeys.contains(pair.key) else { return }
+            result[pair.key] = String(pair.value.prefix(64))
+        }
+        records.append(AnalyticsRecord(name: name, props: sanitized))
+    }
+
+    public func all() async -> [AnalyticsRecord] {
+        records
+    }
 }
