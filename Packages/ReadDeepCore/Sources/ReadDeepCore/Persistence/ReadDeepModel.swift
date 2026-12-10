@@ -381,12 +381,15 @@ enum ReadDeepModel {
         return entity
     }
 
+    /// Non-optional locally, but always carries a default so the same model can
+    /// back `NSPersistentCloudKitContainer` (CloudKit rejects attributes that are
+    /// neither optional nor defaulted).
     private static func string(_ name: String, default defaultValue: String? = nil) -> NSAttributeDescription {
         let attribute = NSAttributeDescription()
         attribute.name = name
         attribute.attributeType = .stringAttributeType
         attribute.isOptional = false
-        if let defaultValue { attribute.defaultValue = defaultValue }
+        attribute.defaultValue = defaultValue ?? ""
         return attribute
     }
 
@@ -430,6 +433,9 @@ enum ReadDeepModel {
         attribute.name = name
         attribute.attributeType = .dateAttributeType
         attribute.isOptional = false
+        // Epoch default keeps the model CloudKit-compatible; every insert path
+        // overwrites it with a real timestamp.
+        attribute.defaultValue = Date(timeIntervalSince1970: 0)
         return attribute
     }
 
