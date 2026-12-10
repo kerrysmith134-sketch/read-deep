@@ -1,11 +1,12 @@
 import Foundation
 
-/// Local demo catalog. The Core `SearchRanker` is still a stub in this branch,
-/// so the demo ranks locally with the same tiers SPEC §3.8 describes.
+/// Local demo catalog: the 36 bundled books as Core `BookSnapshot`s.
+/// Ranking is the real `SearchRanker` (title / pinyin / initials tiers, hot
+/// score for an empty query), not a local copy of those rules.
 struct DemoCatalog: Sendable {
     let books: [BookSnapshot]
 
-    private static let punctuation = CharacterSet(charactersIn: "，。、·：:；;！!？?（）()【】[]《》<>\"'“”‘’ ")
+    private let ranker = SearchRanker()
 
     init(books: [BookSnapshot]) {
         self.books = books
@@ -43,50 +44,7 @@ struct DemoCatalog: Sendable {
     }
 
     func search(_ query: String, limit: Int = 40) -> [BookSnapshot] {
-        let normalizedQuery = Self.normalize(query)
-        guard !normalizedQuery.isEmpty else {
-            return Array(books.sorted { $0.hotScore > $1.hotScore }.prefix(limit))
-        }
-
-        var ranked: [(tier: Int, book: BookSnapshot)] = []
-        for book in books {
-            let title = Self.normalize(book.title)
-            let pinyin = Self.normalize(book.pinyin ?? "")
-            let initials = Self.normalize(book.pinyinInitials ?? "")
-            let author = Self.normalize(book.author)
-
-            let tier: Int?
-            if title == normalizedQuery {
-                tier = 0
-            } else if title.hasPrefix(normalizedQuery) {
-                tier = 1
-            } else if !pinyin.isEmpty, pinyin.hasPrefix(normalizedQuery) {
-                tier = 2
-            } else if !initials.isEmpty, initials.hasPrefix(normalizedQuery) {
-                tier = 3
-            } else if title.contains(normalizedQuery) {
-                tier = 4
-            } else if author.contains(normalizedQuery) {
-                tier = 5
-            } else {
-                tier = nil
-            }
-            if let tier { ranked.append((tier, book)) }
-        }
-
-        ranked.sort { lhs, rhs in
-            if lhs.tier != rhs.tier { return lhs.tier < rhs.tier }
-            if lhs.book.hotScore != rhs.book.hotScore { return lhs.book.hotScore > rhs.book.hotScore }
-            return lhs.book.title < rhs.book.title
-        }
-        return Array(ranked.prefix(limit).map(\.book))
-    }
-
-    static func normalize(_ text: String) -> String {
-        let lowered = text.lowercased()
-        let stripped = lowered.unicodeScalars.filter { !punctuation.contains($0) }
-        return String(String.UnicodeScalarView(stripped))
-            .replacingOccurrences(of: " ", with: "")
+        ranker.rank(books, query: query, limit: limit)
     }
 
     // MARK: - Decoding

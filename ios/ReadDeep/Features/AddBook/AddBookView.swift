@@ -28,7 +28,7 @@ struct AddBookView: View {
                 onClose: { dismiss() }
             )
 
-            RDSearchField(text: $query, placeholder: "书名、作者或拼音")
+            RDSearchField(text: $query, placeholder: "书名、拼音或首字母")
                 .padding(.horizontal, RDSpace.page)
                 .padding(.bottom, 12)
                 .accessibilityIdentifier("addbook.search")
