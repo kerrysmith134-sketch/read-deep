@@ -27,12 +27,12 @@ Onboarding(BYOK) → 书架(≤2 本在读) → 加书/搜索 → 陪读会话(�
 
 | Agent | 分支 | worktree | 只能改 |
 |---|---|---|---|
-| backend | `feat/backend` | `.worktrees/backend` | `Packages/ReadDeepCore/Sources/**`、`scripts/generate_coach_assets.rb` 的调用（不改脚本本体） |
-| frontend | `feat/frontend` | `.worktrees/frontend` | `ios/ReadDeep/**`（App/Features/DesignSystem/Resources） |
-| test | `feat/tests` | `.worktrees/test` | `Packages/ReadDeepCore/Tests/**`、`ios/ReadDeepTests/**`、`ios/ReadDeepUITests/**` |
+| backend | `backend` | `.agents/worktrees/backend` | `Packages/ReadDeepCore/Sources/**`、`scripts/generate_coach_assets.rb` 的调用（不改脚本本体） |
+| frontend | `frontend` | `.agents/worktrees/frontend` | `ios/ReadDeep/**`（App/Features/DesignSystem/Resources） |
+| test | `tests` | `.agents/worktrees/tests` | `Packages/ReadDeepCore/Tests/**`、`ios/ReadDeepTests/**`、`ios/ReadDeepUITests/**` |
 | lead | `main` | 主工作区 | `ios/project.yml`、`Package.swift`、`Contracts.swift`、`SPEC-v0.1.md`、`docs/**`、`scripts/**`、合并与推送 |
 
-**冻结文件（只读，三个 agent 都不许改）**
+**冻结文件（只读；唯一例外：backend 可替换 `SSEParser.event(from:)` 的函数体，签名不变——lead 已授权，G5 同步豁免）**
 
 - `Packages/ReadDeepCore/Sources/ReadDeepCore/Contracts.swift`
 - `ios/project.yml`、`Packages/ReadDeepCore/Package.swift`
