@@ -62,3 +62,13 @@
   2. `SessionRepository` 无 goal 更新入口 → 会话中途目标不落库；
   3. `editCard` 不拦截换书（卡片可被改到另一本书）；
   4. 会话无删除入口；CloudKit/语音/周复盘仍未做。
+
+## 2026-12-10 21:45 — v0.3.1 持久化补口（A 方案，lead 直接实现）
+
+- Core：新增 `ShelfRepository.setProgress`、`SessionRepository.setGoal`；`editCard` 拒绝把卡改挂到另一本书。
+  Core Data 与内存实现同步，新增 10 条测试。
+- App：播种把 `progress` 写入 store（不再只放内存）；播种改为**按域自愈**——首次运行被中途杀掉后，
+  下次启动只补缺失的域（曾出现"书架有数据、卡片/轮次为空且永不自愈"的缺陷，已修）。
+- 验证：**316 + 174 = 490 全绿**；重装后实读 `Book 4 / Shelf 4 / Session 1 / Turn 7 / Card 3 / Version 2 / Note 3`；
+  重启后章节（第 4 章 / 第 2 章）与每本书的卡片数保持（`build/screens/v031-shelf-final.png`）。
+- 仍缺：会话删除入口；CloudKit 双机同步；语音；周复盘。
