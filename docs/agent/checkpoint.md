@@ -21,3 +21,15 @@
 2. 合并后 `swift test` + `xcodebuild build` + 启动截图。
 3. test agent 复跑并出报告；不绿则路由修复。
 4. 全绿后 push main。
+
+## 2026-12-10 18:35 — 三线合并完成（本地 main）
+
+- 合并 `backend`（Core P0 + P1 Core Data）、`tests`（224 合同测试 + 141 后端自有测试）、
+  `frontend`（SwiftUI 全链路 Demo）。
+- 证据：`swift test` 224 + 141 全绿；`scripts/verify.sh build` BUILD SUCCEEDED；
+  模拟器安装启动，`build/screens/{onboarding,shelf,session,card,settings}.png` 人工目检通过。
+- 验收门：G1/G2/G3/G4/G6 通过；G5 仅允许的 `SSEParser.event` 函数体差异。
+- 合并时修了 3 处测试自身缺陷（internalize 终点、internalize→transfer、卡片 fixture 每次重建 UUID），
+  test agent 正在独立复核这些修正是否削弱断言。
+- 已知缺口（下一里程碑）：`AppContainer` 仍注入 Demo 仓库（Core 已在测试中验证，但未在运行时接线）；
+  `OpenAICompatibleClient` 未实现（无真实 BYOK 网络）；CloudKit/语音/周复盘未动。
