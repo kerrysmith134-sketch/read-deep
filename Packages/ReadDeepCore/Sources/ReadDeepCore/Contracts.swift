@@ -632,7 +632,17 @@ public struct SSEParser: Sendable {
     /// Returns the event carried by a raw SSE line, or nil for blank lines,
     /// comments, and metadata lines (`event:`, `id:`, `retry:`).
     public func event(from line: String) -> SSEEvent? {
-        .json("")
+        let trimmed = line.trimmingCharacters(in: .whitespacesAndNewlines)
+        if trimmed.isEmpty || trimmed.hasPrefix(":") { return nil }
+        guard trimmed.hasPrefix("data:") else { return nil }
+        var payload = trimmed.dropFirst("data:".count)
+        if payload.hasPrefix(" ") {
+            payload = payload.dropFirst()
+        }
+        let body = payload.trimmingCharacters(in: .whitespacesAndNewlines)
+        if body == "[DONE]" { return .done }
+        if body.isEmpty { return nil }
+        return .json(body)
     }
 }
 
