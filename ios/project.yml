@@ -45,6 +45,9 @@ targets:
         INFOPLIST_KEY_UILaunchScreen_Generation: YES
         INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone: UIInterfaceOrientationPortrait
         INFOPLIST_KEY_UIStatusBarStyle: UIStatusBarStyleDefault
+        INFOPLIST_KEY_NSMicrophoneUsageDescription: "读透用麦克风把你的想法转成文字；转写完成即删除音频。"
+        INFOPLIST_KEY_NSSpeechRecognitionUsageDescription: "读透用语音识别把你的话转成文字，优先在本机识别；识别失败可以继续打字。"
+        INFOPLIST_KEY_ITSAppUsesNonExemptEncryption: NO
         CODE_SIGN_STYLE: Automatic
         DEVELOPMENT_TEAM: ""
 
