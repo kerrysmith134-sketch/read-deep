@@ -1,0 +1,231 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>读透 v0.5.3 · 变更评审板</title>
+<style>
+  :root{
+    --paper:#F4EFE4; --surface:#FCF8F0; --ink:#1E1A15; --ink2:#3F382E;
+    --muted:#6F6657; --faint:#746B5C; --line:rgba(30,26,21,.12);
+    --accent:#AE3F2A; --accent-soft:#F0DDD3; --pine:#4C5D4D; --pine-soft:#E6E9DF;
+    --serif:"Songti SC","Noto Serif CJK SC","Source Han Serif SC",serif;
+    --sans:-apple-system,BlinkMacSystemFont,"PingFang SC","Helvetica Neue",sans-serif;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:#E7DFD0;color:var(--ink);font-family:var(--sans);-webkit-font-smoothing:antialiased}
+  .wrap{max-width:1180px;margin:0 auto;padding:48px 28px 80px}
+  .kicker{font-size:11px;letter-spacing:1.6px;color:var(--faint);text-transform:uppercase}
+  h1{font-family:var(--serif);font-weight:500;font-size:38px;line-height:1.25;margin:10px 0 8px;letter-spacing:.2px}
+  .lead{color:var(--muted);font-size:14px;line-height:1.8;max-width:760px}
+  .badge{display:inline-block;margin-top:14px;padding:6px 10px;border:1px solid var(--line);border-radius:999px;font-size:11px;color:var(--muted);background:rgba(252,248,240,.6)}
+  .board{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:36px 28px;margin-top:40px}
+  @media (max-width:980px){.board{grid-template-columns:repeat(2,minmax(0,1fr))}}
+  @media (max-width:640px){.board{grid-template-columns:1fr}.wrap{padding:28px 16px 60px}h1{font-size:30px}}
+  .item{min-width:0}
+  .phone{width:100%;max-width:330px;aspect-ratio:330/680;margin:0 auto;background:var(--paper);
+    border-radius:40px;border:1px solid rgba(30,26,21,.14);box-shadow:0 1px 2px rgba(0,0,0,.06),0 18px 40px rgba(30,26,21,.10);
+    overflow:hidden;position:relative}
+  .status{display:flex;justify-content:space-between;align-items:center;padding:14px 22px 4px;font-size:10px;color:var(--muted);letter-spacing:.4px}
+  .status .dots{letter-spacing:2px}
+  .screen{padding:6px 22px 18px;height:calc(100% - 34px);display:flex;flex-direction:column;gap:12px}
+  .nav{display:flex;align-items:center;justify-content:space-between;min-height:34px}
+  .nav .back{font-size:20px;color:var(--ink);line-height:1}
+  .nav .title{font-size:14px;font-weight:600}
+  .nav .sub{font-size:9px;color:var(--muted);letter-spacing:.4px;text-align:center}
+  .nav .action{font-size:11px;color:var(--muted)}
+  .serif{font-family:var(--serif)}
+  .h2{font-family:var(--serif);font-size:26px;line-height:1.35;font-weight:500;margin:2px 0}
+  .h3{font-family:var(--serif);font-size:19px;line-height:1.45;font-weight:500;margin:0}
+  .p{font-size:12px;line-height:1.85;color:var(--ink2)}
+  .small{font-size:10px;line-height:1.7;color:var(--muted)}
+  .tiny{font-size:9px;color:var(--faint);letter-spacing:.4px}
+  .card{background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:14px}
+  .card.tight{padding:12px}
+  .row{display:flex;gap:10px;align-items:center}
+  .row.between{justify-content:space-between}
+  .btn{display:flex;align-items:center;justify-content:center;height:44px;border-radius:14px;background:var(--ink);color:var(--paper);font-size:12px;font-weight:600;letter-spacing:.2px}
+  .btn.ghost{background:transparent;color:var(--ink);border:1px solid var(--line);font-weight:500}
+  .btn.small{height:36px;border-radius:11px;font-size:11px}
+  .field{height:42px;border:1px solid var(--line);border-radius:12px;background:var(--surface);display:flex;align-items:center;padding:0 12px;font-size:11px;color:var(--faint)}
+  .field.focus{border-color:rgba(174,63,42,.45)}
+  .chip{display:inline-flex;align-items:center;height:28px;padding:0 10px;border:1px solid var(--line);border-radius:999px;font-size:10px;color:var(--ink2);background:var(--surface)}
+  .chip.on{background:var(--ink);color:var(--paper);border-color:var(--ink)}
+  .accent{color:var(--accent)}
+  .pine{color:var(--pine)}
+  .divider{height:1px;background:var(--line)}
+  .strip{background:var(--accent-soft);border-radius:10px;padding:8px 10px;font-size:10px;color:#6b2c1e;line-height:1.6}
+  .bubble-user{align-self:flex-end;max-width:84%;background:var(--ink);color:var(--paper);border-radius:16px 16px 4px 16px;padding:9px 12px;font-size:11px;line-height:1.7}
+  .bubble-ai{max-width:92%;font-family:var(--serif);font-size:13px;line-height:1.75;color:var(--ink)}
+  .seal{width:22px;height:22px;border-radius:50%;border:1px solid rgba(174,63,42,.5);color:var(--accent);display:inline-flex;align-items:center;justify-content:center;font-family:var(--serif);font-size:12px;flex:0 0 auto}
+  .list-row{display:flex;justify-content:space-between;align-items:center;padding:11px 0;border-bottom:1px solid var(--line);font-size:11px;color:var(--ink2)}
+  .list-row:last-child{border-bottom:0}
+  .list-row .meta{font-size:9px;color:var(--faint);margin-top:2px}
+  .toggle{width:34px;height:20px;border-radius:999px;background:#D8D0C1;position:relative;flex:0 0 auto}
+  .toggle.on{background:var(--accent)}
+  .toggle::after{content:"";position:absolute;top:2px;left:2px;width:16px;height:16px;border-radius:50%;background:#fff;transition:none}
+  .toggle.on::after{left:16px}
+  .caption{margin:14px auto 0;max-width:330px}
+  .caption .label{font-size:10px;letter-spacing:1.2px;color:var(--faint)}
+  .caption .text{font-size:11px;line-height:1.75;color:var(--muted);margin-top:4px}
+  .note{margin-top:44px;padding:22px;border:1px solid var(--line);border-radius:18px;background:rgba(252,248,240,.65)}
+  .note h2{font-family:var(--serif);font-weight:500;font-size:22px;margin:0 0 8px}
+  .note ul{margin:8px 0 0 18px;padding:0;color:var(--muted);font-size:12px;line-height:1.9}
+  .footer{margin-top:36px;font-size:10px;color:var(--faint);line-height:1.8}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="kicker">ReadDeep · v0.5.3 · Design Review</div>
+  <h1>变更评审板</h1>
+  <div class="lead">A 类回应后的关键界面状态：外部试点只 BYOK、会话发送范围可见、陪读偏好需确认、卡片版本冲突保留双方、语音离线/在线分流。静态稿，不含业务代码；可运行原型等确认后再改。</div>
+  <div class="badge">已确认 6 状态 · 2026-12-09 · 非产品代码</div>
+
+  <div class="board">
+
+    <!-- 1 Onboarding BYOK -->
+    <div class="item">
+      <div class="phone">
+        <div class="status"><span>16:09</span><span class="dots">●●● ⌁ ▮</span></div>
+        <div class="screen">
+          <div class="nav"><span class="back">←</span><span class="sub">1 / 3</span><span class="action">跳过</span></div>
+          <div class="h2">先用自己的 Key<br>读透才能开口</div>
+          <div class="p">读透不提供共享 Key。你用自己的模型账号，对话直接发给该供应商，不经过读透服务器。</div>
+          <div class="card tight">
+            <div class="tiny">供应商</div>
+            <div class="row between" style="margin-top:6px"><span class="p">Agnes</span><span class="tiny">切换 ›</span></div>
+            <div class="divider" style="margin:12px 0"></div>
+            <div class="tiny">API Key</div>
+            <div class="field focus" style="margin-top:6px">sk-••••••••••••3f2a</div>
+            <div class="small" style="margin-top:8px">只保存在这台 iPhone；不 iCloud 同步。</div>
+          </div>
+          <div class="btn">测试连接</div>
+          <div class="btn ghost">稍后配置，先逛书架</div>
+          <div class="small" style="margin-top:auto">测试会发一条最小请求；401 / 402 / 429 / 超时会分别提示。</div>
+        </div>
+      </div>
+      <div class="caption"><div class="label">01 · ONBOARDING</div><div class="text">去掉“免费额度”。外部包只出现自己的 Key；可跳过，书架/写卡可用。</div></div>
+    </div>
+
+    <!-- 2 Session data scope -->
+    <div class="item">
+      <div class="phone">
+        <div class="status"><span>16:09</span><span class="dots">●●● ⌁ ▮</span></div>
+        <div class="screen">
+          <div class="nav"><span class="back">←</span><div style="text-align:center"><div class="title">陪读</div><div class="sub">乡土中国 · 第 4 章</div></div><span class="action">结束</span></div>
+          <div class="strip">本次发送：你的输入 + 2 张旧卡 + 1 条陪读偏好 <span style="text-decoration:underline">明细</span></div>
+          <div class="row" style="gap:8px"><span class="chip on">小说 · 看人物</span><span class="chip">目标：理解差序格局</span></div>
+          <div class="row" style="gap:8px;align-items:flex-start"><div class="seal">透</div><div class="bubble-ai">这次读到什么，让你想停下来？</div></div>
+          <div class="bubble-user">差序格局。他说中国人的关系像水波纹，一圈圈推出去。</div>
+          <div class="row" style="gap:8px;align-items:flex-start"><div class="seal">透</div><div class="bubble-ai">如果不用书里的词，你会怎么向一个没读过的人解释“水波纹”？</div></div>
+          <div class="row" style="gap:6px;margin-top:auto"><span class="chip">我举个例子</span><span class="chip">换个问法</span><span class="chip">先跳过</span></div>
+          <div class="field">用你自己的话讲…</div>
+        </div>
+      </div>
+      <div class="caption"><div class="label">02 · SESSION</div><div class="text">书盲不等于“模型什么都不知道”。会话顶部明确显示本次发送范围，可点开取消旧卡/偏好。</div></div>
+    </div>
+
+    <!-- 3 Card version conflict -->
+    <div class="item">
+      <div class="phone">
+        <div class="status"><span>16:09</span><span class="dots">●●● ⌁ ▮</span></div>
+        <div class="screen">
+          <div class="nav"><span class="back">×</span><div style="text-align:center"><div class="title">版本冲突</div><div class="sub">这台 iPhone 与另一台都有新版本</div></div><span class="action"></span></div>
+          <div class="h3">关系比规则更能解释合作方式。</div>
+          <div class="small">两台设备都从第 1 版开始编辑；读透没有覆盖任何一方。</div>
+          <div class="card tight">
+            <div class="row between"><span class="tiny">版本 A · 这台 iPhone</span><span class="tiny">16:04</span></div>
+            <div class="p" style="margin-top:6px">依据：家里办事先找熟人；疑问：城市里还成立吗？</div>
+            <div class="btn small ghost" style="margin-top:10px">选这个版本</div>
+          </div>
+          <div class="card tight">
+            <div class="row between"><span class="tiny">版本 B · 另一台 iPhone</span><span class="tiny">16:06</span></div>
+            <div class="p" style="margin-top:6px">依据：爸妈和哥在最里圈；疑问：规则在什么情况下更管用？</div>
+            <div class="btn small ghost" style="margin-top:10px">选这个版本</div>
+          </div>
+          <div class="btn">手动合并</div>
+          <div class="small" style="margin-top:auto">两个版本都会保留；回看记录绑定不可变 versionID，不会指错版本。</div>
+        </div>
+      </div>
+      <div class="caption"><div class="label">03 · VERSION CONFLICT</div><div class="text">不再“最后写入覆盖”。双机并发时保留双方，用户选择或合并；删除用 tombstone 防复活。</div></div>
+    </div>
+
+    <!-- 4 Settings BYOK -->
+    <div class="item">
+      <div class="phone">
+        <div class="status"><span>16:09</span><span class="dots">●●● ⌁ ▮</span></div>
+        <div class="screen">
+          <div class="nav"><span class="back"></span><div style="text-align:center"><div class="title">我的</div><div class="sub">本地优先 · 没有账号 · 没有排行榜</div></div><span class="seal">透</span></div>
+          <div class="tiny">AI 与模型</div>
+          <div class="card tight">
+            <div class="list-row"><div><div>模型</div><div class="meta">你的 Key，直连供应商</div></div><span class="tiny">Agnes ›</span></div>
+            <div class="list-row"><div><div>API Key</div><div class="meta">只保存在这台 iPhone</div></div><span class="tiny">sk-••••3f2a</span></div>
+            <div class="list-row"><div><div>测试连接</div><div class="meta">最小请求；401/429 分别提示</div></div><span class="tiny">›</span></div>
+          </div>
+          <div class="tiny" style="margin-top:4px">教练与偏好</div>
+          <div class="card tight">
+            <div class="list-row"><div><div>教练方法</div><div class="meta">coach-v1.0 · 6 个类型</div></div><span class="tiny">›</span></div>
+            <div class="list-row"><div><div>陪读偏好</div><div class="meta">默认关闭 · 最多 5 条</div></div><span class="toggle"></span></div>
+            <div class="list-row"><div><div>同步状态</div><div class="meta">已同步 · iCloud 私有库</div></div><span class="pine">●</span></div>
+          </div>
+          <div class="small" style="margin-top:auto">外部包不出现共享 Key / 免费额度。公开上架前改薄网关或每用户 Key。</div>
+        </div>
+      </div>
+      <div class="caption"><div class="label">04 · SETTINGS</div><div class="text">只保留 BYOK；陪读偏好默认关闭；教练方法版本可见；同步状态可见。</div></div>
+    </div>
+
+    <!-- 5 Preference proposal -->
+    <div class="item">
+      <div class="phone">
+        <div class="status"><span>16:09</span><span class="dots">●●● ⌁ ▮</span></div>
+        <div class="screen">
+          <div class="nav"><span class="back">×</span><div style="text-align:center"><div class="title">这次聊完</div><div class="sub">一条陪读偏好建议</div></div><span class="action"></span></div>
+          <div class="seal" style="margin:8px auto 0">透</div>
+          <div class="h3" style="text-align:center;margin-top:6px">你更喜欢先讨论具体例子，<br>再讨论抽象概念。</div>
+          <div class="small" style="text-align:center">来源：最近 3 次会话中，你主动要求“举个例子”。</div>
+          <div class="card tight">
+            <div class="tiny">加入后</div>
+            <div class="p" style="margin-top:6px">下一次陪读，我会先问一个具体场景，再问抽象判断。你随时可以关掉或删掉。</div>
+          </div>
+          <div class="btn">加入偏好</div>
+          <div class="btn ghost">暂不记录</div>
+          <div class="small" style="margin-top:auto">只观察阅读方式；不推断人格、心理、宗教、政治。拒绝后不反复建议。</div>
+        </div>
+      </div>
+      <div class="caption"><div class="label">05 · PREFERENCE PROPOSAL</div><div class="text">CoachNote 改为“陪读偏好”：AI 只提议，用户确认才保存；默认关闭。</div></div>
+    </div>
+
+    <!-- 6 Voice offline -->
+    <div class="item">
+      <div class="phone">
+        <div class="status"><span>16:09</span><span class="dots">●●● ⌁ ▮</span></div>
+        <div class="screen">
+          <div class="nav"><span class="back">×</span><div style="text-align:center"><div class="title">语音</div><div class="sub">先检查这台设备</div></div><span class="action"></span></div>
+          <div class="h2">这台设备暂时<br>不能离线识别</div>
+          <div class="p">中文离线模型还没下载，或这台设备不支持端上识别。你可以继续用键盘，或允许在线识别。</div>
+          <div class="card tight">
+            <div class="row between"><div><div class="p">在线识别</div><div class="small">音频会发送给 Apple / 服务商</div></div><span class="chip">需确认</span></div>
+          </div>
+          <div class="btn">用键盘输入</div>
+          <div class="btn ghost">允许在线识别</div>
+          <div class="small" style="margin-top:auto">iOS 18–25 用 SFSpeechRecognizer；先判断 supportsOnDeviceRecognition。iOS 26+ 再评估 SpeechAnalyzer。</div>
+        </div>
+      </div>
+      <div class="caption"><div class="label">06 · VOICE FALLBACK</div><div class="text">端上只是“优先”，不是保证。离线不可用要明说；在线识别单独确认，不静默切换。</div></div>
+    </div>
+
+  </div>
+
+  <div class="note">
+    <h2>这版评审板只做什么</h2>
+    <ul>
+      <li>展示 v0.5.3 的 6 个关键状态：BYOK、发送范围、版本冲突、设置、偏好建议、语音回退。</li>
+      <li>不改 iOS 工程、不接真实模型、不写业务逻辑；可运行原型等确认后再实现。</li>
+      <li>视觉沿用纸/墨/朱砂与衬线；正式实现时使用设计令牌与随包字体。</li>
+      <li>如果这些状态确认，下一步再更新可运行原型与 M1 spike；不在本轮写生产代码。</li>
+    </ul>
+  </div>
+  <div class="footer">ReadDeep · v0.5.3 · 已确认 6 状态 · 2026-12-09</div>
+</div>
+</body>
+</html>

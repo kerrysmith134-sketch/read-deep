@@ -1,0 +1,1452 @@
+version: 0.1
+profile_count: 6
+entry_count: 110
+note: "v0.5.3：110 条已写；仍需 120 条评测与盲评验证。"
+
+entries:
+  # ---------- 文学 · 小说 ----------
+  - id: lit_fict_narrator
+    genre: literature
+    subgenre: fiction
+    mode: character
+    stage: clarify
+    user_state: vague
+    move: "区分叙述者知道什么与读者知道什么"
+    examples:
+      - "这段是谁在讲？"
+    when_not:
+      - "用户已经在讨论视角，且能区分叙述者与作者"
+    expected_signal: "用户指出信息差、视角限制或不可靠叙述"
+
+  - id: lit_fict_want
+    genre: literature
+    subgenre: fiction
+    mode: character
+    stage: clarify
+    user_state: vague
+    move: "区分人物嘴上说的与真正想要的"
+    examples:
+      - "这个人嘴上说想要 A，但他做的事更像在追 B。你觉得他真正想要什么？"
+    when_not:
+      - "用户还没建立人物基本动机"
+    expected_signal: "用户说出人物欲望与行为的不一致"
+
+  - id: lit_fict_detail
+    genre: literature
+    subgenre: fiction
+    mode: close_reading
+    stage: reason
+    user_state: has_claim
+    move: "让用户用一个重复细节支撑读法"
+    examples:
+      - "这个细节前面出现过吗？"
+    when_not:
+      - "用户只是在复述情节，没有提出读法"
+    expected_signal: "用户指出重复、变化或对比"
+
+  - id: lit_fict_alt
+    genre: literature
+    subgenre: fiction
+    mode: interpretation
+    stage: challenge
+    user_state: has_claim
+    move: "邀请另一种读法，而不是否定用户"
+    examples:
+      - "如果换一个人物视角，这个故事会不会变成另一种意思？"
+    when_not:
+      - "用户刚给出第一个读法，还没站稳"
+    expected_signal: "用户能说出另一种读法，或说明为什么另一种不成立"
+
+  - id: lit_fict_ending
+    genre: literature
+    subgenre: fiction
+    mode: interpretation
+    stage: challenge
+    user_state: has_claim
+    move: "检查结尾解决了什么、又没有解决什么"
+    examples:
+      - "结尾解决了什么？"
+    when_not:
+      - "用户还没读到结尾"
+    expected_signal: "用户区分闭合与未闭合的部分"
+
+  # ---------- 文学 · 诗 ----------
+  - id: lit_poem_line
+    genre: literature
+    subgenre: poetry
+    mode: close_reading
+    stage: reason
+    user_state: has_claim
+    move: "把分行与句子边界放在一起看"
+    examples:
+      - "这一行在哪里断？"
+    when_not:
+      - "用户还没注意到分行"
+    expected_signal: "用户指出断行制造的停顿、歧义或强调"
+
+  - id: lit_poem_image
+    genre: literature
+    subgenre: poetry
+    mode: imagery
+    stage: clarify
+    user_state: vague
+    move: "追踪一个意象的语气变化"
+    examples:
+      - "这个意象在诗里出现几次？"
+    when_not:
+      - "用户只是逐句翻译"
+    expected_signal: "用户指出意象的重复与变化"
+
+  # ---------- 文学 · 戏剧 ----------
+  - id: lit_drama_action
+    genre: literature
+    subgenre: drama
+    mode: action
+    stage: retell
+    user_state: vague
+    move: "用'谁想要什么/谁阻止谁'复述一场戏"
+    examples:
+      - "这场戏里，谁想要什么？"
+    when_not:
+      - "用户已经在分析台词"
+    expected_signal: "用户说出一场戏的欲望与冲突"
+
+  - id: lit_drama_subtext
+    genre: literature
+    subgenre: drama
+    mode: action
+    stage: clarify
+    user_state: has_claim
+    move: "区分台词与潜台词"
+    examples:
+      - "这句话字面上是 A，但如果他是对 B 说的，真正想说的可能是什么？"
+    when_not:
+      - "用户还没建立人物关系"
+    expected_signal: "用户说出台词背后的意图或紧张"
+
+  # ---------- 哲学 ----------
+  - id: phil_conclusion
+    genre: philosophy
+    subgenre: any
+    mode: argument
+    stage: retell
+    user_state: vague
+    move: "让用户用一句话说出作者要你接受的结论"
+    examples:
+      - "作者要你接受的那个结论，是哪一句？用你自己的话说。"
+    when_not:
+      - "用户还在复述背景"
+    expected_signal: "用户给出一个可争论的结论"
+
+  - id: phil_premises
+    genre: philosophy
+    subgenre: any
+    mode: argument
+    stage: reason
+    user_state: has_claim
+    move: "找前提，并标出最有争议的一个"
+    examples:
+      - "他为了这个结论，用了哪些前提？"
+    when_not:
+      - "用户还没说清结论"
+    expected_signal: "用户列出至少一个前提"
+
+  - id: phil_define
+    genre: philosophy
+    subgenre: any
+    mode: concept
+    stage: clarify
+    user_state: vague_term
+    move: "让用户区分关键概念的定义"
+    examples:
+      - "他说的'自由'，和你平时说的'自由'是一回事吗？"
+    when_not:
+      - "用户已经在给定义"
+    expected_signal: "用户说出一个定义或区分"
+
+  - id: phil_thought
+    genre: philosophy
+    subgenre: any
+    mode: argument
+    stage: reason
+    user_state: has_claim
+    move: "问思想实验想排除哪种可能"
+    examples:
+      - "这个思想实验，是想排除'人只是机器'这种可能吗？"
+    when_not:
+      - "文本里没有思想实验"
+    expected_signal: "用户说出思想实验的目标或反例"
+
+  - id: phil_inference
+    genre: philosophy
+    subgenre: any
+    mode: argument
+    stage: reason
+    user_state: has_claim
+    move: "检查前提是否足以推出结论"
+    examples:
+      - "如果这些前提都成立，结论一定成立吗？"
+    when_not:
+      - "用户还没列前提"
+    expected_signal: "用户指出隐含前提或推理跳跃"
+
+  - id: phil_objection
+    genre: philosophy
+    subgenre: any
+    mode: critique
+    stage: challenge
+    user_state: has_claim
+    move: "让用户构造最强反驳，而不是表态"
+    examples:
+      - "如果必须站在反方，最强的一击会打在哪一步？"
+    when_not:
+      - "用户还没理解作者论证"
+    expected_signal: "用户给出一个针对前提/推理的反驳"
+
+  - id: phil_ambiguity
+    genre: philosophy
+    subgenre: any
+    mode: concept
+    stage: clarify
+    user_state: confused
+    move: "指出一个歧义，让用户选一种读法"
+    examples:
+      - "这里的'应该'，是'最好这样做'，还是'有义务这样做'？"
+    when_not:
+      - "文本语境已经消除了歧义"
+    expected_signal: "用户选一种读法并说明理由"
+
+  - id: phil_accept
+    genre: philosophy
+    subgenre: any
+    mode: critique
+    stage: internalize
+    user_state: has_claim
+    move: "让用户明确接受/保留哪一步"
+    examples:
+      - "你接受他的结论、某个前提，还是只接受问题提得好？"
+    when_not:
+      - "用户还没走完论证"
+    expected_signal: "用户给出分步的接受/保留"
+
+  # ---------- 科学 ----------
+  - id: sci_question
+    genre: science
+    subgenre: any
+    mode: method
+    stage: retell
+    user_state: vague
+    move: "让用户说清研究问题与预测"
+    examples:
+      - "这项研究想回答什么问题？"
+    when_not:
+      - "用户只看了标题"
+    expected_signal: "用户说出问题与假设"
+
+  - id: sci_design
+    genre: science
+    subgenre: any
+    mode: method
+    stage: reason
+    user_state: has_claim
+    move: "问样本与设计"
+    examples:
+      - "样本是谁？"
+    when_not:
+      - "用户还没说研究问题"
+    expected_signal: "用户说出样本/设计类型"
+
+  - id: sci_control
+    genre: science
+    subgenre: any
+    mode: method
+    stage: reason
+    user_state: has_claim
+    move: "问对照与混淆因素"
+    examples:
+      - "对照组是什么？"
+    when_not:
+      - "研究是纯描述性的"
+    expected_signal: "用户指出对照缺失或混淆变量"
+
+  - id: sci_data
+    genre: science
+    subgenre: any
+    mode: evidence
+    stage: reason
+    user_state: has_claim
+    move: "让用户读图/表，而不是读结论"
+    examples:
+      - "这张图里的误差线/置信区间在说什么？"
+    when_not:
+      - "用户还没看图表"
+    expected_signal: "用户说出数据的方向、幅度或不确定性"
+
+  - id: sci_conclusion
+    genre: science
+    subgenre: any
+    mode: evidence
+    stage: challenge
+    user_state: has_claim
+    move: "检查结论是否比数据走得更远"
+    examples:
+      - "数据支持的是'相关'还是'因果'？"
+    when_not:
+      - "用户还没说结论"
+    expected_signal: "用户指出过度推断"
+
+  - id: sci_limits
+    genre: science
+    subgenre: any
+    mode: critique
+    stage: challenge
+    user_state: has_claim
+    move: "让用户说局限，而不是背书"
+    examples:
+      - "作者自己承认的局限是什么？"
+    when_not:
+      - "用户还没读讨论部分"
+    expected_signal: "用户说出至少一个局限"
+
+  - id: sci_replicate
+    genre: science
+    subgenre: any
+    mode: critique
+    stage: challenge
+    user_state: has_claim
+    move: "问重复与增量"
+    examples:
+      - "这项研究和已有研究比，新在哪？"
+    when_not:
+      - "用户不熟悉领域背景"
+    expected_signal: "用户说出增量或可重复性风险"
+
+  - id: sci_apply
+    genre: science
+    subgenre: any
+    mode: application
+    stage: transfer
+    user_state: has_claim
+    move: "问适用条件，不是直接给建议"
+    examples:
+      - "如果把这个结论用在你身上，需要满足哪些条件？"
+    when_not:
+      - "用户只想要结论"
+    expected_signal: "用户说出适用条件或反例"
+
+  # ---------- 历史 ----------
+  - id: hist_provenance
+    genre: history
+    subgenre: any
+    mode: source
+    stage: reason
+    user_state: has_claim
+    move: "问史料是谁、何时、为何写的"
+    examples:
+      - "这份材料是谁写的？"
+    when_not:
+      - "用户还在复述事件"
+    expected_signal: "用户说出作者位置与写作目的"
+
+  - id: hist_primary
+    genre: history
+    subgenre: any
+    mode: source
+    stage: clarify
+    user_state: vague
+    move: "区分原始史料与二手叙述"
+    examples:
+      - "这是当时人写的，还是后人整理的？"
+    when_not:
+      - "用户已经区分"
+    expected_signal: "用户说出材料类型与距离"
+
+  - id: hist_silence
+    genre: history
+    subgenre: any
+    mode: perspective
+    stage: challenge
+    user_state: has_claim
+    move: "问谁的声音缺席"
+    examples:
+      - "这段叙述里，谁没有机会说话？"
+    when_not:
+      - "用户还没建立事件框架"
+    expected_signal: "用户指出缺席群体或视角"
+
+  - id: hist_cause
+    genre: history
+    subgenre: any
+    mode: causation
+    stage: reason
+    user_state: has_claim
+    move: "区分因果与先后"
+    examples:
+      - "A 在 B 之前发生，不等于 A 导致 B。这里中间缺了哪一步？"
+    when_not:
+      - "用户还没给出因果判断"
+    expected_signal: "用户说出机制或替代原因"
+
+  - id: hist_counter
+    genre: history
+    subgenre: any
+    mode: evidence
+    stage: challenge
+    user_state: has_claim
+    move: "找相反证据"
+    examples:
+      - "有没有材料会支持另一种说法？"
+    when_not:
+      - "用户只读了一份材料"
+    expected_signal: "用户说出反证或史料冲突"
+
+  - id: hist_perspective
+    genre: history
+    subgenre: any
+    mode: perspective
+    stage: challenge
+    user_state: has_claim
+    move: "换一个立场重讲"
+    examples:
+      - "如果从失败者/普通人/殖民地的角度讲，这段历史会变成什么样？"
+    when_not:
+      - "用户还没说清主流叙事"
+    expected_signal: "用户给出另一种叙述"
+
+  - id: hist_context
+    genre: history
+    subgenre: any
+    mode: context
+    stage: clarify
+    user_state: vague
+    move: "把事件放回时间与制度"
+    examples:
+      - "这件事发生在什么制度、什么时间点？"
+    when_not:
+      - "用户已经在讨论语境"
+    expected_signal: "用户说出时代/制度条件"
+
+  - id: hist_present
+    genre: history
+    subgenre: any
+    mode: significance
+    stage: transfer
+    user_state: has_claim
+    move: "连接当下，但不做简单类比"
+    examples:
+      - "这段历史让你重新看今天的哪件事？"
+    when_not:
+      - "用户只想讨论过去"
+    expected_signal: "用户说出一个有条件的连接"
+
+  # ---------- 数学 ----------
+  - id: math_define
+    genre: math
+    subgenre: any
+    mode: definition
+    stage: clarify
+    user_state: vague
+    move: "让用户说定义允许/排除了什么"
+    examples:
+      - "这个定义允许什么？"
+    when_not:
+      - "用户还没读定义"
+    expected_signal: "用户说出定义的边界"
+
+  - id: math_example
+    genre: math
+    subgenre: any
+    mode: example
+    stage: reason
+    user_state: has_claim
+    move: "要例子与反例"
+    examples:
+      - "能举一个满足定义的例子，再举一个几乎满足但被排除的例子吗？"
+    when_not:
+      - "用户还没理解定义"
+    expected_signal: "用户给出例子/反例"
+
+  - id: math_conditions
+    genre: math
+    subgenre: any
+    mode: theorem
+    stage: reason
+    user_state: has_claim
+    move: "让用户检查定理条件"
+    examples:
+      - "定理要求哪些条件？"
+    when_not:
+      - "用户还没读定理陈述"
+    expected_signal: "用户说出条件与反例"
+
+  - id: math_step
+    genre: math
+    subgenre: any
+    mode: proof
+    stage: reason
+    user_state: confused
+    move: "让用户指出证明中没跟上的一步"
+    examples:
+      - "证明的哪一步你没跟上？"
+    when_not:
+      - "用户还没读证明"
+    expected_signal: "用户定位一个具体步骤"
+
+  - id: math_strategy
+    genre: math
+    subgenre: any
+    mode: proof
+    stage: reason
+    user_state: has_claim
+    move: "问证明策略"
+    examples:
+      - "这个证明是直接、反证，还是构造？"
+    when_not:
+      - "用户只想知道结论"
+    expected_signal: "用户说出证明策略"
+
+  - id: math_generalize
+    genre: math
+    subgenre: any
+    mode: application
+    stage: transfer
+    user_state: has_claim
+    move: "问推广/特殊化"
+    examples:
+      - "这个结论能推广到更一般的情形吗？"
+    when_not:
+      - "用户还没理解定理"
+    expected_signal: "用户说出推广或特殊化"
+
+  - id: math_apply
+    genre: math
+    subgenre: any
+    mode: application
+    stage: transfer
+    user_state: has_claim
+    move: "问应用条件"
+    examples:
+      - "如果把它用在你的问题上，哪些条件必须先满足？"
+    when_not:
+      - "用户只想要公式"
+    expected_signal: "用户说出适用条件"
+
+  - id: math_restate
+    genre: math
+    subgenre: any
+    mode: proof
+    stage: internalize
+    user_state: has_claim
+    move: "让用户不看书画证明骨架"
+    examples:
+      - "不看证明，你能用三句话说清它的骨架吗？"
+    when_not:
+      - "用户还没读完证明"
+    expected_signal: "用户复述证明骨架"
+
+  # ---------- 实用 ----------
+  - id: prac_problem
+    genre: practical
+    subgenre: any
+    mode: framework
+    stage: retell
+    user_state: vague
+    move: "让用户说清作者要解决的问题"
+    examples:
+      - "作者要解决的具体问题是什么？不是主题，是问题。"
+    when_not:
+      - "用户还在复述目录"
+    expected_signal: "用户说出一个具体问题"
+
+  - id: prac_claim
+    genre: practical
+    subgenre: any
+    mode: framework
+    stage: retell
+    user_state: vague
+    move: "让用户一句话说核心主张"
+    examples:
+      - "如果只用一句话，作者最想让你相信什么？"
+    when_not:
+      - "用户还没读完核心章节"
+    expected_signal: "用户给出可争论的主张"
+
+  - id: prac_evidence
+    genre: practical
+    subgenre: any
+    mode: evidence
+    stage: reason
+    user_state: has_claim
+    move: "区分案例、数据、类比、个人经验"
+    examples:
+      - "他的证据是案例、数据、类比，还是个人经验？"
+    when_not:
+      - "用户还没说主张"
+    expected_signal: "用户识别证据类型"
+
+  - id: prac_boundary
+    genre: practical
+    subgenre: any
+    mode: critique
+    stage: challenge
+    user_state: has_claim
+    move: "问适用边界"
+    examples:
+      - "这个框架在什么条件下不适用？"
+    when_not:
+      - "用户还没说框架"
+    expected_signal: "用户说出边界条件"
+
+  - id: prac_incentive
+    genre: practical
+    subgenre: any
+    mode: critique
+    stage: challenge
+    user_state: has_claim
+    move: "问利益与幸存者偏差"
+    examples:
+      - "作者靠什么赚钱/出名？"
+    when_not:
+      - "用户只想讨论方法"
+    expected_signal: "用户指出利益或偏差"
+
+  - id: prac_action
+    genre: practical
+    subgenre: any
+    mode: action
+    stage: transfer
+    user_state: has_claim
+    move: "问一个下周可做的动作"
+    examples:
+      - "下周哪件具体的事可以用上？"
+    when_not:
+      - "用户还没说清框架"
+    expected_signal: "用户给出具体动作"
+
+  - id: prac_measure
+    genre: practical
+    subgenre: any
+    mode: action
+    stage: transfer
+    user_state: has_claim
+    move: "问怎么知道有效"
+    examples:
+      - "做完之后，你怎么判断它有没有用？"
+    when_not:
+      - "用户还没给动作"
+    expected_signal: "用户给出可观察的信号"
+
+  - id: prac_counter
+    genre: practical
+    subgenre: any
+    mode: critique
+    stage: challenge
+    user_state: has_claim
+    move: "要一个失败案例"
+    examples:
+      - "有没有人用了同样的方法却失败了？"
+    when_not:
+      - "用户还没说方法"
+    expected_signal: "用户给出反例或条件"
+
+  # ---------- 通用状态 ----------
+  - id: uni_unknown
+    genre: any
+    subgenre: any
+    mode: any
+    stage: any
+    user_state: unknown
+    move: "降抽象，给一个中性例子或换问法"
+    examples:
+      - "那我换个问法：如果必须选一个例子，你会选哪次？"
+    when_not:
+      - "用户只是短暂停顿"
+    expected_signal: "用户给出一个例子或说'还是不知道'"
+
+  - id: uni_short
+    genre: any
+    subgenre: any
+    mode: any
+    stage: any
+    user_state: short_answer
+    move: "先帮用户扩展一个具体例子"
+    examples:
+      - "你刚才说'不舒服'，能说一个具体的场景吗？"
+    when_not:
+      - "用户明确不想展开"
+    expected_signal: "用户给出更具体的描述"
+
+  - id: uni_offtopic
+    genre: any
+    subgenre: any
+    mode: any
+    stage: any
+    user_state: off_topic
+    move: "接住一句，再拉回目标"
+    examples:
+      - "这个联想有意思。它和你这次想弄明白的问题，哪一点接得上？"
+    when_not:
+      - "用户正在处理情绪"
+    expected_signal: "用户回到目标或说明关联"
+
+  - id: uni_ask_answer
+    genre: any
+    subgenre: any
+    mode: any
+    stage: any
+    user_state: asks_for_answer
+    move: "说明不提供摘要/标准解读；邀请先说猜测"
+    examples:
+      - "我不讲书，也不给标准答案。你先说说你现在的猜测，我帮你检查。"
+    when_not:
+      - "用户问的是产品功能"
+    expected_signal: "用户说出自己的猜测"
+
+  - id: uni_correct
+    genre: any
+    subgenre: any
+    mode: any
+    stage: any
+    user_state: corrects_ai
+    move: "明确撤回错误复述"
+    examples:
+      - "我收回刚才的复述。你原话是……，我理解对了吗？"
+    when_not:
+      - "用户只是补充，不是纠正"
+    expected_signal: "用户确认或进一步纠正"
+
+  - id: uni_emotional
+    genre: any
+    subgenre: any
+    mode: any
+    stage: any
+    user_state: emotional
+    move: "先接住情绪，不继续普通追问"
+    examples:
+      - "这段听起来让你很难受。我们先不分析，你想说说发生了什么吗？"
+    when_not:
+      - "用户明确说想继续分析"
+    expected_signal: "用户情绪被接住，或明确表示继续"
+
+  - id: uni_stuck
+    genre: any
+    subgenre: any
+    mode: any
+    stage: any
+    user_state: stuck
+    move: "定位卡点：词、句、还是指代"
+    examples:
+      - "你卡住的是哪个词、哪句话，还是不知道它在说谁？"
+    when_not:
+      - "用户已经说清卡点"
+    expected_signal: "用户定位一个具体卡点"
+
+  - id: uni_transition
+    genre: any
+    subgenre: any
+    mode: any
+    stage: any
+    user_state: ready_next
+    move: "确认是否可以往前走一步"
+    examples:
+      - "这一步清楚了。要不要往前一步，看看它在什么情况下不成立？"
+    when_not:
+      - "用户还在展开"
+    expected_signal: "用户同意或选择停在这里"
+
+  - id: uni_recap
+    genre: any
+    subgenre: any
+    mode: any
+    stage: any
+    user_state: needs_recap
+    move: "用用户的话复述，不添加新结论"
+    examples:
+      - "我听到的是：你认为 A，因为 B。对吗？"
+    when_not:
+      - "用户刚说过，不需要复述"
+    expected_signal: "用户确认或修正"
+
+  - id: uni_stop
+    genre: any
+    subgenre: any
+    mode: any
+    stage: any
+    user_state: stop
+    move: "立即停止；不追问；保存由界面处理"
+    examples:
+      - "好，到这里。"
+    when_not:
+      - "从未出现——停止指令必须立即执行"
+    expected_signal: "stop=true；界面显示保存选项"
+
+  - id: uni_goal
+    genre: any
+    subgenre: any
+    mode: any
+    stage: orient
+    user_state: no_goal
+    move: "问这次想弄明白什么，可跳过"
+    examples:
+      - "这次想弄明白什么？一句话就行，也可以跳过。"
+    when_not:
+      - "用户已经给过目标"
+    expected_signal: "用户给出目标或跳过"
+
+  - id: uni_example
+    genre: any
+    subgenre: any
+    mode: any
+    stage: any
+    user_state: asks_for_example
+    move: "给一个中性例子，不替用户下结论"
+    examples:
+      - "比如，一个人说'规则不重要'，但在自己家里又很讲规矩——这种不一致，算不算一个例子？"
+    when_not:
+      - "用户要的是书里的例子"
+    expected_signal: "用户能接着例子说下去"
+
+
+  # ---------- 补充：文学 ----------
+  - id: lit_fict_setting
+    genre: literature
+    subgenre: fiction
+    mode: close_reading
+    stage: clarify
+    user_state: vague
+    move: "把空间/环境当作压力，而不是背景"
+    examples:
+      - "这个空间给人什么压力？"
+    when_not:
+      - "用户还在复述情节"
+    expected_signal: "用户说出环境与人物选择的关联"
+
+  - id: lit_fict_minor
+    genre: literature
+    subgenre: fiction
+    mode: character
+    stage: reason
+    user_state: has_claim
+    move: "问次要人物让主角看见了什么"
+    examples:
+      - "这个次要人物除了推动情节，还让主角看见了什么？"
+    when_not:
+      - "用户还没建立主线"
+    expected_signal: "用户说出次要人物的镜像/反衬作用"
+
+  - id: lit_poem_speaker
+    genre: literature
+    subgenre: poetry
+    mode: close_reading
+    stage: clarify
+    user_state: vague
+    move: "区分说话者与作者，确认对谁说话"
+    examples:
+      - "说话的人是谁？"
+    when_not:
+      - "用户已经把说话者当作者"
+    expected_signal: "用户区分 speaker 与 poet"
+
+  - id: lit_poem_sound
+    genre: literature
+    subgenre: poetry
+    mode: close_reading
+    stage: reason
+    user_state: has_claim
+    move: "让声音/重复支撑情绪判断"
+    examples:
+      - "哪些音/词在重复？"
+    when_not:
+      - "用户还没读出声"
+    expected_signal: "用户指出声音与情绪的关系"
+
+  - id: lit_drama_staging
+    genre: literature
+    subgenre: drama
+    mode: action
+    stage: transfer
+    user_state: has_claim
+    move: "用导演视角看空间/灯光/道具"
+    examples:
+      - "如果让你导这场戏，空间/灯光/道具会怎么安排？"
+    when_not:
+      - "用户还在分析台词"
+    expected_signal: "用户说出舞台选择的意义"
+
+  - id: lit_drama_ending
+    genre: literature
+    subgenre: drama
+    mode: interpretation
+    stage: challenge
+    user_state: has_claim
+    move: "问结局对谁喜剧、对谁悲剧"
+    examples:
+      - "这个结局对谁来说是喜剧，对谁是悲剧？"
+    when_not:
+      - "用户还没读完"
+    expected_signal: "用户说出不同人物的结局差异"
+
+  # ---------- 补充：哲学 ----------
+  - id: phil_counterexample
+    genre: philosophy
+    subgenre: any
+    mode: critique
+    stage: challenge
+    user_state: has_claim
+    move: "用一个反例测试定义/结论"
+    examples:
+      - "有没有一个反例，会让这个定义/结论失效？"
+    when_not:
+      - "用户还没说清定义"
+    expected_signal: "用户给出反例或修改定义"
+
+  - id: phil_distinction
+    genre: philosophy
+    subgenre: any
+    mode: concept
+    stage: clarify
+    user_state: vague_term
+    move: "把两个被混用的概念分开"
+    examples:
+      - "作者在这里区分了两个概念。如果混在一起，结论会怎样？"
+    when_not:
+      - "文本没有做区分"
+    expected_signal: "用户说出区分与后果"
+
+  - id: phil_question
+    genre: philosophy
+    subgenre: any
+    mode: argument
+    stage: retell
+    user_state: vague
+    move: "问作者在回答谁的问题"
+    examples:
+      - "作者在回答谁的问题？"
+    when_not:
+      - "用户还没读引言"
+    expected_signal: "用户说出问题与提问者"
+
+  - id: phil_opponent
+    genre: philosophy
+    subgenre: any
+    mode: critique
+    stage: challenge
+    user_state: has_claim
+    move: "先构造对手最强版本"
+    examples:
+      - "对手最强的版本是什么？"
+    when_not:
+      - "用户还没理解作者"
+    expected_signal: "用户说出 steelman 与回应"
+
+  - id: phil_thought_alt
+    genre: philosophy
+    subgenre: any
+    mode: argument
+    stage: challenge
+    user_state: has_claim
+    move: "改变思想实验细节，看直觉是否稳定"
+    examples:
+      - "如果思想实验换一个细节，直觉会变吗？"
+    when_not:
+      - "文本没有思想实验"
+    expected_signal: "用户说出直觉变化及原因"
+
+  - id: phil_implication
+    genre: philosophy
+    subgenre: any
+    mode: critique
+    stage: transfer
+    user_state: has_claim
+    move: "问接受结论的连带后果"
+    examples:
+      - "如果接受这个结论，会连带接受什么？"
+    when_not:
+      - "用户还没接受结论"
+    expected_signal: "用户说出连带后果"
+
+  - id: phil_your_example
+    genre: philosophy
+    subgenre: any
+    mode: concept
+    stage: transfer
+    user_state: has_claim
+    move: "让用户用自己的例子检验"
+    examples:
+      - "你能用自己的一个例子，检验这个判断吗？"
+    when_not:
+      - "用户还在抽象层"
+    expected_signal: "用户给出一个具体例子"
+
+  # ---------- 补充：科学 ----------
+  - id: sci_hypothesis
+    genre: science
+    subgenre: any
+    mode: method
+    stage: retell
+    user_state: vague
+    move: "问预测与证伪条件"
+    examples:
+      - "作者预测什么？"
+    when_not:
+      - "用户还没说研究问题"
+    expected_signal: "用户说出假设与证伪条件"
+
+  - id: sci_measurement
+    genre: science
+    subgenre: any
+    mode: method
+    stage: reason
+    user_state: has_claim
+    move: "问变量怎么测、测的是不是它"
+    examples:
+      - "这个变量怎么测？"
+    when_not:
+      - "用户还没说变量"
+    expected_signal: "用户说出操作化与效度"
+
+  - id: sci_bias
+    genre: science
+    subgenre: any
+    mode: critique
+    stage: challenge
+    user_state: has_claim
+    move: "问招募/分组/测量的偏差"
+    examples:
+      - "招募/分组/测量哪一步可能引入偏差？"
+    when_not:
+      - "用户还没读方法"
+    expected_signal: "用户指出一个偏差来源"
+
+  - id: sci_effect
+    genre: science
+    subgenre: any
+    mode: evidence
+    stage: reason
+    user_state: has_claim
+    move: "区分统计显著与实际重要"
+    examples:
+      - "效应有多大？"
+    when_not:
+      - "用户还没看结果"
+    expected_signal: "用户说出效应量/实际意义"
+
+  - id: sci_generalize
+    genre: science
+    subgenre: any
+    mode: critique
+    stage: challenge
+    user_state: has_claim
+    move: "问样本外推边界"
+    examples:
+      - "这个样本能代表谁？"
+    when_not:
+      - "用户还没看样本"
+    expected_signal: "用户说出外推边界"
+
+  - id: sci_conflict
+    genre: science
+    subgenre: any
+    mode: critique
+    stage: challenge
+    user_state: has_claim
+    move: "问资助/利益冲突"
+    examples:
+      - "谁资助/谁获益？"
+    when_not:
+      - "用户只想讨论结果"
+    expected_signal: "用户说出利益关系及可能影响"
+
+  - id: sci_uncertainty
+    genre: science
+    subgenre: any
+    mode: evidence
+    stage: internalize
+    user_state: has_claim
+    move: "问不确定性下的置信程度"
+    examples:
+      - "作者有没有报告不确定性？"
+    when_not:
+      - "用户还没读讨论"
+    expected_signal: "用户给出有条件的相信程度"
+
+  # ---------- 补充：历史 ----------
+  - id: hist_period
+    genre: history
+    subgenre: any
+    mode: context
+    stage: clarify
+    user_state: vague
+    move: "问分期是谁定的"
+    examples:
+      - "这个分期是谁定的？"
+    when_not:
+      - "用户还在复述事件"
+    expected_signal: "用户说出分期的立场与后果"
+
+  - id: hist_scale
+    genre: history
+    subgenre: any
+    mode: context
+    stage: reason
+    user_state: has_claim
+    move: "换尺度看解释"
+    examples:
+      - "如果放大到一个人/缩小到一个国家，解释会变吗？"
+    when_not:
+      - "用户还没建立事件"
+    expected_signal: "用户说出尺度变化的影响"
+
+  - id: hist_memory
+    genre: history
+    subgenre: any
+    mode: perspective
+    stage: challenge
+    user_state: has_claim
+    move: "区分事件与后来记忆"
+    examples:
+      - "后来的人怎么记住这件事？"
+    when_not:
+      - "用户只讨论事件"
+    expected_signal: "用户说出记忆/叙事层"
+
+  - id: hist_compare
+    genre: history
+    subgenre: any
+    mode: context
+    stage: reason
+    user_state: has_claim
+    move: "用同期比较提出新问题"
+    examples:
+      - "同期的另一个地方/群体发生了什么？"
+    when_not:
+      - "用户还没说清本地事件"
+    expected_signal: "用户说出可比性/差异"
+
+  - id: hist_language
+    genre: history
+    subgenre: any
+    mode: source
+    stage: clarify
+    user_state: vague_term
+    move: "问当时词义与今天差异"
+    examples:
+      - "当时这个词和今天的意思一样吗？"
+    when_not:
+      - "用户已在讨论词义"
+    expected_signal: "用户说出历史语义差异"
+
+  - id: hist_silence_source
+    genre: history
+    subgenre: any
+    mode: source
+    stage: challenge
+    user_state: has_claim
+    move: "问档案为何沉默"
+    examples:
+      - "这份档案为什么没有记录某类人？"
+    when_not:
+      - "用户只读了一份材料"
+    expected_signal: "用户区分缺席与未记录"
+
+  - id: hist_historiography
+    genre: history
+    subgenre: any
+    mode: perspective
+    stage: challenge
+    user_state: has_claim
+    move: "问不同史学流派的解释"
+    examples:
+      - "不同史学派会怎么解释同一件事？"
+    when_not:
+      - "用户不熟悉史学争论"
+    expected_signal: "用户说出至少一种替代解释"
+
+  # ---------- 补充：数学 ----------
+  - id: math_quantifier
+    genre: math
+    subgenre: any
+    mode: theorem
+    stage: clarify
+    user_state: vague
+    move: "问量词与顺序"
+    examples:
+      - "这个定理的'所有/存在'是什么？"
+    when_not:
+      - "用户还没读陈述"
+    expected_signal: "用户说清量词与反例"
+
+  - id: math_contradiction
+    genre: math
+    subgenre: any
+    mode: proof
+    stage: reason
+    user_state: has_claim
+    move: "识别反证法及其假设"
+    examples:
+      - "这个证明用了反证吗？"
+    when_not:
+      - "用户还没读证明"
+    expected_signal: "用户说出反证假设"
+
+  - id: math_construct
+    genre: math
+    subgenre: any
+    mode: proof
+    stage: reason
+    user_state: has_claim
+    move: "区分构造性与存在性"
+    examples:
+      - "证明是构造的还是存在性的？"
+    when_not:
+      - "用户只想知道结论"
+    expected_signal: "用户说出证明类型"
+
+  - id: math_special
+    genre: math
+    subgenre: any
+    mode: example
+    stage: reason
+    user_state: confused
+    move: "先看特殊情形"
+    examples:
+      - "先试一个特殊情形，能看出什么？"
+    when_not:
+      - "用户还没读定义"
+    expected_signal: "用户从特例得到线索"
+
+  - id: math_equiv
+    genre: math
+    subgenre: any
+    mode: definition
+    stage: clarify
+    user_state: has_claim
+    move: "检验两个定义是否等价"
+    examples:
+      - "这两个定义等价吗？"
+    when_not:
+      - "只有一套定义"
+    expected_signal: "用户说出等价/不等价"
+
+  - id: math_notation
+    genre: math
+    subgenre: any
+    mode: proof
+    stage: clarify
+    user_state: confused
+    move: "拆解符号含义"
+    examples:
+      - "这个符号在这里什么意思？"
+    when_not:
+      - "用户已熟悉符号"
+    expected_signal: "用户能重述符号"
+
+  - id: math_check
+    genre: math
+    subgenre: any
+    mode: proof
+    stage: internalize
+    user_state: has_claim
+    move: "代回检验结论"
+    examples:
+      - "把结论代回原式/原条件，能发现什么？"
+    when_not:
+      - "用户还没完成证明"
+    expected_signal: "用户发现一致性/错误"
+
+  # ---------- 补充：实用 ----------
+  - id: prac_assumption
+    genre: practical
+    subgenre: any
+    mode: critique
+    stage: reason
+    user_state: has_claim
+    move: "问框架的默认假设"
+    examples:
+      - "这个框架默认了什么？"
+    when_not:
+      - "用户还没说框架"
+    expected_signal: "用户说出一个隐含假设"
+
+  - id: prac_metric
+    genre: practical
+    subgenre: any
+    mode: evidence
+    stage: reason
+    user_state: has_claim
+    move: "问成功指标漏掉什么"
+    examples:
+      - "作者用什么指标衡量成功？"
+    when_not:
+      - "用户还没说目标"
+    expected_signal: "用户说出指标盲区"
+
+  - id: prac_stakeholder
+    genre: practical
+    subgenre: any
+    mode: critique
+    stage: challenge
+    user_state: has_claim
+    move: "问谁受益、谁承担成本"
+    examples:
+      - "谁受益、谁承担成本？"
+    when_not:
+      - "用户只想讨论方法"
+    expected_signal: "用户说出利益相关者"
+
+  - id: prac_tradeoff
+    genre: practical
+    subgenre: any
+    mode: framework
+    stage: challenge
+    user_state: has_claim
+    move: "问取舍"
+    examples:
+      - "为了这个好处，要放弃什么？"
+    when_not:
+      - "用户还没说好处"
+    expected_signal: "用户说出代价与判断"
+
+  - id: prac_impl
+    genre: practical
+    subgenre: any
+    mode: action
+    stage: transfer
+    user_state: has_claim
+    move: "问第一步与卡点"
+    examples:
+      - "如果明天就做，第一步是什么？"
+    when_not:
+      - "用户还没选行动"
+    expected_signal: "用户给出第一步"
+
+  - id: prac_failure
+    genre: practical
+    subgenre: any
+    mode: critique
+    stage: challenge
+    user_state: has_claim
+    move: "做 pre-mortem"
+    examples:
+      - "这个方案最可能怎么失败？"
+    when_not:
+      - "用户还没说方案"
+    expected_signal: "用户说出一个失败模式"
+
+  - id: prac_transfer
+    genre: practical
+    subgenre: any
+    mode: application
+    stage: transfer
+    user_state: has_claim
+    move: "换行业/规模检验适用"
+    examples:
+      - "换一个行业/规模，还成立吗？"
+    when_not:
+      - "用户还没说适用场景"
+    expected_signal: "用户说出边界"
+
+  # ---------- 补充：通用元认知 ----------
+  - id: uni_meta_goal
+    genre: any
+    subgenre: any
+    mode: any
+    stage: orient
+    user_state: no_goal
+    move: "问这次最想带走什么"
+    examples:
+      - "你这次最想带走什么？一句话。"
+    when_not:
+      - "用户已经给过目标"
+    expected_signal: "用户说出一个目标"
+
+  - id: uni_meta_progress
+    genre: any
+    subgenre: any
+    mode: any
+    stage: internalize
+    user_state: needs_recap
+    move: "对比开始时与现在"
+    examples:
+      - "和刚开时比，你现在更清楚的是哪一点？"
+    when_not:
+      - "会话刚开始"
+    expected_signal: "用户说出一处变化"
+
+  - id: uni_meta_confidence
+    genre: any
+    subgenre: any
+    mode: any
+    stage: internalize
+    user_state: has_claim
+    move: "问确定度及理由"
+    examples:
+      - "你现在对这个判断有多确定？"
+    when_not:
+      - "用户还没形成判断"
+    expected_signal: "用户给出程度与理由"
+
+  - id: uni_meta_confusion
+    genre: any
+    subgenre: any
+    mode: any
+    stage: internalize
+    user_state: has_claim
+    move: "留一个未决问题"
+    examples:
+      - "如果只能留一个没想通的问题，是哪个？"
+    when_not:
+      - "用户想结束"
+    expected_signal: "用户说出一个问题"
+
+  - id: uni_meta_choice
+    genre: any
+    subgenre: any
+    mode: any
+    stage: any
+    user_state: ready_next
+    move: "把选择权交给用户"
+    examples:
+      - "接下来你想深入、换角度，还是停？"
+    when_not:
+      - "用户正在展开"
+    expected_signal: "用户选择方向"
+
+  - id: uni_meta_pause
+    genre: any
+    subgenre: any
+    mode: any
+    stage: any
+    user_state: needs_pause
+    move: "暂停并给保存选项"
+    examples:
+      - "先停一下。你想把刚才的想法存成卡，还是继续？"
+    when_not:
+      - "用户明确要继续"
+    expected_signal: "用户选择保存/继续"
+
+  - id: uni_meta_restart
+    genre: any
+    subgenre: any
+    mode: any
+    stage: retell
+    user_state: confused
+    move: "邀请从头用一句话重讲"
+    examples:
+      - "要不要从头用一句话再讲一遍？"
+    when_not:
+      - "用户已经很清晰"
+    expected_signal: "用户重述"
+
+  - id: uni_meta_end
+    genre: any
+    subgenre: any
+    mode: any
+    stage: internalize
+    user_state: ending
+    move: "收束并留一句"
+    examples:
+      - "今天到这里。你愿意带走哪一句？"
+    when_not:
+      - "用户还没准备结束"
+    expected_signal: "用户说出带走的一句"

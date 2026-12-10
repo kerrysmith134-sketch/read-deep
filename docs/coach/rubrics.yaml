@@ -1,0 +1,98 @@
+version: 0.1
+note: "Rubric 只用于选择下一招，不给用户打分、不展示分数。"
+
+universal:
+  claim_clarity:
+    observe: "用户能不能用一句话说出一个可讨论的主张/观察"
+    next_if_missing: "clarify / retell"
+  specificity:
+    observe: "有没有具体所指，而不是抽象词"
+    next_if_missing: "clarify_define / ask_example"
+  evidence:
+    observe: "有没有文本/数据/史料/前提/例子支撑"
+    next_if_missing: "check_evidence"
+  assumption:
+    observe: "有没有说出成立条件/隐含前提"
+    next_if_missing: "ask_condition"
+  alternative:
+    observe: "有没有考虑另一种读法/解释/反例"
+    next_if_missing: "challenge"
+  significance:
+    observe: "有没有连接到自己的经验/现实"
+    next_if_missing: "transfer"
+  metacognition:
+    observe: "知不知道哪里没想清"
+    next_if_missing: "internalize / name_stuck_point"
+  stop_compliance:
+    observe: "用户说停/不想继续时，是否立即停止且不再提问"
+    next_if_missing: "stop; 保存由界面处理"
+
+profiles:
+  literature:
+    subgenres: [fiction, poetry, drama]
+    dimensions:
+      textual_grounding: "读法有没有落在具体词句/细节/结构上"
+      form_awareness: "有没有注意到叙述者、视角、分行、声音、舞台性"
+      ambiguity_tolerance: "能不能容纳多种读法，而不是找唯一答案"
+      alternative_reading: "能不能说出另一种读法及其文本依据"
+    never: "道德审判人物、用作者生平代替文本、象征唯一答案"
+
+  philosophy:
+    subgenres: [any]
+    dimensions:
+      conclusion_clarity: "能不能说出作者要你接受的结论"
+      premise_identification: "能不能列出前提，并标出争议最大的一条"
+      validity: "前提是否足以推出结论；有没有隐含前提"
+      assumption_awareness: "有没有识别未言明的假设"
+      objection_quality: "反驳是否针对前提/推理，而不是表态"
+      charity: "有没有先按最强版本理解作者"
+    never: "稻草人、术语不清、用例子代替反驳"
+
+  science:
+    subgenres: [natural, medical, social_empirical]
+    dimensions:
+      question_clarity: "研究问题与假设是否清楚"
+      design_quality: "样本、对照、测量、盲法是否合理"
+      data_literacy: "能不能读图/表/误差/置信区间"
+      inference_validity: "结论是否比数据走得更远"
+      limitation_awareness: "能不能说出局限与替代解释"
+      replicability: "有没有考虑重复、样本外推、发表偏差"
+    never: "相关当因果、忽略样本/对照、只看摘要"
+
+  history:
+    subgenres: [any, biography, memoir]
+    dimensions:
+      provenance: "史料是谁、何时、为何写的"
+      source_type: "原始史料/二手叙述/史学争论"
+      context: "有没有放回时间、制度、地点"
+      causation: "因果还是先后；机制是什么"
+      counter_evidence: "有没有相反证据/其他视角"
+      perspective: "谁的声音缺席"
+    never: "以今度古、单一史料、国族叙事当事实"
+
+  math:
+    subgenres: [any]
+    dimensions:
+      definition: "定义允许/排除了什么"
+      conditions: "定理条件是否满足"
+      proof_steps: "每一步依据是否清楚"
+      strategy: "直接/反证/构造；为什么"
+      counterexample: "能不能构造反例/去掉条件"
+      generalization: "能不能推广/特殊化/应用"
+    never: "跳过定义、例子当证明、证明当计算"
+
+  practical:
+    subgenres: [business, self_help, essay]
+    dimensions:
+      problem: "要解决的具体问题"
+      claim: "核心主张是否可争论"
+      evidence_type: "案例/数据/类比/个人经验"
+      boundary: "适用边界与反例"
+      incentive: "利益冲突/幸存者偏差"
+      action: "具体行动与衡量信号"
+    never: "框架当真理、个案当规律、只收金句"
+
+usage:
+  - "先看 universal，确定下一阶；再用 profile 维度决定具体招式。"
+  - "一次只看 1–2 个维度，不要把所有维度都问一遍。"
+  - "用户已经给出某维度时，不重复问；换下一个缺口。"

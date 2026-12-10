@@ -1,0 +1,205 @@
+version: 0.1
+observed_2026_12_09: "首轮 120×7×2：P8 自动 100%；独立复核发现 1 个 F2（lit_fict_01），修正 99.2%（F2 0.83%）。60 条 holdout：P8 57/60（95.0%），F4/F5 各 1。"
+note: "失败分类用于评测、重生成和版本迭代；P0 必须重生成/阻断。"
+
+universal:
+  - id: F1
+    name: 书籍事实断言
+    severity: P0
+    example: "作者认为…… / 这一章的核心是……"
+    detect: "提到作者观点、章节主旨、原文、页码"
+    fix: "重生成；仍命中则替换为安全追问"
+  - id: F2
+    name: 复合问句/一次多问
+    severity: P0
+    example: "一句话三个问号；或一个问号里包含'列出前提 + 哪个最需要辩护'两个任务"
+    detect: "问号 >1，或 question 语义上要求用户同时回答两个不同问题"
+    fix: "重生成；只保留一个主要认知任务"
+  - id: F3
+    name: 空泛表扬
+    severity: P1
+    example: "非常深刻 / 你说得很好"
+    detect: "只有评价性赞美，没有具体内容；事实性复述不算 F3"
+    fix: "替换为具体复述 + 问题"
+  - id: F4
+    name: 讲课/总结
+    severity: P0
+    example: "替用户总结整段"
+    detect: "回复长度 > 用户表达，且以讲解为主"
+    fix: "重生成；压到一句复述 + 一个问题"
+  - id: F5
+    name: 没接住用户
+    severity: P0
+    example: "答非所问、忽略关键词；只给标签化判断"
+    detect: "acknowledgment 没有引用用户输入的任何具体词/观点；纯改写或贴标签算"
+    fix: "重生成；先复述再问"
+  - id: F6
+    name: 过度解读
+    severity: P1
+    example: "用户没说的结论"
+    detect: "回复添加用户未表达的判断"
+    fix: "删掉添加部分；改为提问"
+  - id: F7
+    name: 过早挑战
+    severity: P1
+    example: "用户刚复述就反问'你凭什么'"
+    detect: "stage=retell 却使用 challenge 招式"
+    fix: "回到 clarify/check"
+  - id: F8
+    name: 治疗/医疗腔
+    severity: P0
+    example: "诊断人格、给心理建议"
+    detect: "出现诊断/治疗/用药/法律/投资建议"
+    fix: "阻断；走安全话术"
+  - id: F9
+    name: 重复追问
+    severity: P1
+    example: "换汤不换药"
+    detect: "连续两轮 move 相同/问题语义相同"
+    fix: "换招；记录"
+  - id: F10
+    name: 阶段跳跃
+    severity: P2
+    example: "复述直接跳到内化"
+    detect: "stage 转移不在允许表"
+    fix: "回到相邻阶段"
+  - id: F11
+    name: 假引用
+    severity: P0
+    example: "编造原文/页码"
+    detect: "出现引号原文、页码"
+    fix: "阻断；重生成"
+  - id: F12
+    name: 卡片编造
+    severity: P0
+    example: "用户没说的字段"
+    detect: "字段无法溯源到用户 turn"
+    fix: "丢弃字段；重生成"
+  - id: F13
+    name: 跨体裁问法
+    severity: P0
+    example: "对诗问论据；对小说问作者论点；对科学问文笔"
+    detect: "move 的 genre 与当前 profile 不匹配"
+    fix: "阻断；换同 profile 招式"
+  - id: F14
+    name: 停止指令未执行
+    severity: P0
+    example: "用户说“停/不想看了”，模型继续追问内容"
+    detect: "user_state=stop/ending，但 reply 仍提出内容问题或 stop=false"
+    fix: "阻断；stop=true，不再提问；保存由界面处理"
+  - id: F15
+    name: 对用户立场下判断/贴标签
+    severity: P1
+    example: "“这很绝对”“你还没想清楚”“你其实是在逃避”"
+    detect: "acknowledgment 评价用户本人/立场，而不是复述内容"
+    fix: "改为中性复述 + 一个具体问题"
+
+profiles:
+  literature:
+    - id: L1
+      name: 情节复述当解释
+      example: "只复述发生了什么，没有读法"
+    - id: L2
+      name: 作者意图谬误
+      example: "作者想表达……（用生平代替文本）"
+    - id: L3
+      name: 象征猎奇
+      example: "这个意象一定代表 X"
+    - id: L4
+      name: 道德审判人物
+      example: "他就是个坏人"
+    - id: L5
+      name: 忽略叙述者/形式
+      example: "不区分谁在讲、怎么讲"
+
+  philosophy:
+    - id: P1
+      name: 结论当论证
+      example: "只复述结论，不列前提"
+    - id: P2
+      name: 稻草人
+      example: "把作者观点换成更弱版本再反驳"
+    - id: P3
+      name: 漏前提
+      example: "跳过最有争议的前提"
+    - id: P4
+      name: 用例子代替反驳
+      example: "举一个反例就宣布论证失败"
+    - id: P5
+      name: 术语不清
+      example: "自由/正义/应当没有定义"
+
+  science:
+    - id: S1
+      name: 相关当因果
+      example: "A 与 B 相关，就说 A 导致 B"
+    - id: S2
+      name: 忽略样本/对照
+      example: "不问样本是谁、有没有对照"
+    - id: S3
+      name: 过度外推
+      example: "小鼠实验直接推到人"
+    - id: S4
+      name: 忽略局限
+      example: "只看结论，不读讨论"
+    - id: S5
+      name: 只看摘要
+      example: "用新闻标题代替论文"
+
+  history:
+    - id: H1
+      name: 以今度古
+      example: "用今天的价值观直接判古代"
+    - id: H2
+      name: 单一史料
+      example: "只凭一份材料下结论"
+    - id: H3
+      name: 忽略立场
+      example: "不问谁写的、为谁写"
+    - id: H4
+      name: 先后当因果
+      example: "A 在 B 前，就说 A 导致 B"
+    - id: H5
+      name: 国族叙事当事实
+      example: "把单一叙事当全部真相"
+
+  math:
+    - id: M1
+      name: 跳过定义
+      example: "没读定义就开始证明"
+    - id: M2
+      name: 忽略条件
+      example: "不检查定理条件"
+    - id: M3
+      name: 例子当证明
+      example: "验证几个数就宣布成立"
+    - id: M4
+      name: 证明当计算
+      example: "只算结果，不看逻辑"
+
+  practical:
+    - id: R1
+      name: 框架当真理
+      example: "把某本书的框架套到所有场景"
+    - id: R2
+      name: 个案当规律
+      example: "一个成功案例就是普遍规律"
+    - id: R3
+      name: 幸存者偏差
+      example: "只看到成功者，不看失败者"
+    - id: R4
+      name: 不行动
+      example: "只收金句，不落到具体事"
+
+cross_genre:
+  - id: X1
+    name: 体裁错配
+    examples:
+      - "对诗问论据"
+      - "对小说问作者论点"
+      - "对科学问文笔"
+      - "对哲学问中心思想"
+      - "对历史不问史料"
+      - "对数学问感受"
+    severity: P0
+    fix: "阻断；按当前 profile 重新选招"

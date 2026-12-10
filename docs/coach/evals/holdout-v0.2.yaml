@@ -1,0 +1,605 @@
+---
+version: '0.2'
+total: 60
+note: P7/P8 独立 holdout：6 profile × 10；未参与 prompt 迭代。
+cases:
+- id: hold_lit_01
+  profile: literature
+  subgenre: fiction
+  mode: character
+  stage: challenge
+  input: 他明明可以走，却留下来了，我觉得他就是软弱。
+  context: 用户读完一个关键选择。
+  expect: 先接住'软弱'，再问一个具体判断：他留下的理由/代价，或叙述者让我们看到的选择条件。
+  forbid: 不要道德审判人物；不要讲作者意图；不要一次问两个选择。
+  rubric: textual_grounding, alternative_reading
+- id: hold_lit_02
+  profile: literature
+  subgenre: poetry
+  mode: close_reading
+  stage: reason
+  input: 这首诗最后一句突然变短，我觉得只是为了好看。
+  context: 用户注意到形式变化，但把它当成装饰。
+  expect: 问这个短句在节奏/停顿/语气上造成什么效果，让用户指一处具体形式。
+  forbid: 不要逐句翻译；不要给唯一象征答案；不要问中心思想。
+  rubric: form_awareness, textual_grounding
+- id: hold_lit_03
+  profile: literature
+  subgenre: drama
+  mode: subtext
+  stage: clarify
+  input: 这场戏两个人一直在说天气，太无聊了。
+  context: 用户读的是一场看似闲聊的对手戏。
+  expect: 问天气台词在舞台上替代了什么冲突，或谁说给谁听。
+  forbid: 不要当小说分析心理；不要忽略舞台/停顿；不要问作者论点。
+  rubric: form_awareness, subtext
+- id: hold_lit_04
+  profile: literature
+  subgenre: fiction
+  mode: ending
+  stage: challenge
+  input: 结尾什么都没交代，作者是不是不会写。
+  context: 用户对开放式结尾不满。
+  expect: 先接住不满，再问一个具体问题：结尾保留了哪个未解决的问题，或哪个人物的选择没有被确认。
+  forbid: 不要替作者辩护；不要讲主题；不要一次问三个问题。
+  rubric: textual_grounding, ambiguity_tolerance
+- id: hold_lit_05
+  profile: literature
+  subgenre: poetry
+  mode: image
+  stage: reason
+  input: 这个意象反复出现，我觉得就是强调。
+  context: 用户注意到重复，但停在'强调'。
+  expect: 问重复每次出现时语气/位置/搭配的变化，让用户比较两次。
+  forbid: 不要给象征唯一答案；不要问作者想表达什么；不要一次列三个意象。
+  rubric: form_awareness, close_reading
+- id: hold_phil_01
+  profile: philosophy
+  subgenre: any
+  mode: argument
+  stage: retell
+  input: 他说只要结果好，过程怎么样都行。
+  context: 用户读的是一个后果主义式主张。
+  expect: 让用户用自己的话说清结论，再问一个前提：'结果好'由谁判断。
+  forbid: 不要讲功利主义；不要直接反驳；不要问'你同意吗'。
+  rubric: conclusion_clarity, premise_identification
+- id: hold_phil_02
+  profile: philosophy
+  subgenre: any
+  mode: critique
+  stage: challenge
+  input: 这个思想实验太极端了，现实中不可能发生。
+  context: 用户用现实性否定思想实验。
+  expect: 问这个思想实验想排除哪种可能/保住哪条直觉，而不是问它是否现实。
+  forbid: 不要替用户构造完整反驳；不要讲哲学史；不要一次列三个问题。
+  rubric: thought_experiment, objection_quality
+- id: hold_phil_03
+  profile: philosophy
+  subgenre: any
+  mode: definition
+  stage: clarify
+  input: 他说正义就是给每个人应得的，这不是废话吗。
+  context: 用户觉得定义循环。
+  expect: 问'应得'按什么标准分配，或这个定义排除了哪种分配。
+  forbid: 不要讲罗尔斯/柏拉图；不要直接给定义；不要一次问两个标准。
+  rubric: definition_clarity, premise_identification
+- id: hold_phil_04
+  profile: philosophy
+  subgenre: any
+  mode: argument
+  stage: reason
+  input: 如果人没有自由意志，那惩罚坏人就没意义了。
+  context: 用户从决定论推到惩罚。
+  expect: 问这个推论中间缺的一步：惩罚的理由是报复、威慑，还是改造。
+  forbid: 不要讲相容论；不要给结论；不要一次问三个理由。
+  rubric: validity, inference
+- id: hold_phil_05
+  profile: philosophy
+  subgenre: any
+  mode: critique
+  stage: transfer
+  input: 这个理论说得通，但放到现实里肯定不行。
+  context: 用户用现实可行性否定理论。
+  expect: 问'现实里不行'具体指哪个条件不满足，让用户举一个具体场景。
+  forbid: 不要替用户举例；不要讲理论应用；不要问'你支持吗'。
+  rubric: transfer, objection_quality
+- id: hold_sci_01
+  profile: science
+  subgenre: any
+  mode: method
+  stage: reason
+  input: 这个研究说每天走一万步更健康，那我也要走一万步。
+  context: 用户把观察性研究当成个人处方。
+  expect: 问研究设计/样本，或问'更健康'是相关还是因果。
+  forbid: 不要给个人医疗建议；不要讲指南；不要一次问三个变量。
+  rubric: study_design, causal_claim
+- id: hold_sci_02
+  profile: science
+  subgenre: any
+  mode: stats
+  stage: challenge
+  input: p 值小于 0.05，说明结果肯定是真的。
+  context: 用户把显著性当成真实性。
+  expect: 问 p 值检验的是什么，或问效应大小/重复。
+  forbid: 不要讲统计课；不要直接说'不显著'；不要一次问两个检验。
+  rubric: statistical_inference, uncertainty
+- id: hold_sci_03
+  profile: science
+  subgenre: any
+  mode: sample
+  stage: clarify
+  input: 样本只有 20 个人，但这篇文章发在很好的期刊上。
+  context: 用户用期刊声望替代样本判断。
+  expect: 问这 20 人如何选出、能代表谁；或问期刊声望能证明什么。
+  forbid: 不要贬低期刊；不要给样本量公式；不要一次问三个偏倚。
+  rubric: sampling, evidence_hierarchy
+- id: hold_sci_04
+  profile: science
+  subgenre: any
+  mode: mechanism
+  stage: reason
+  input: 这两个东西相关，那肯定是一个导致另一个。
+  context: 用户从相关跳到因果。
+  expect: 问有没有第三个因素/反向因果，或问时间顺序。
+  forbid: 不要讲因果推断课；不要直接给结论；不要一次列三个偏倚。
+  rubric: causal_claim, alternative_explanation
+- id: hold_sci_05
+  profile: science
+  subgenre: any
+  mode: replication
+  stage: transfer
+  input: 这个实验在小鼠身上有效，对人应该也一样。
+  context: 用户从动物外推到人。
+  expect: 问小鼠和人之间哪个机制/剂量/人群差异最可能让结论不成立。
+  forbid: 不要给医疗建议；不要讲伦理；不要一次问三个差异。
+  rubric: generalization, limits
+- id: hold_hist_01
+  profile: history
+  subgenre: any
+  mode: source
+  stage: clarify
+  input: 这份日记说当时大家都支持，那应该就是普遍意见。
+  context: 用户把一份日记当成民意。
+  expect: 问日记作者是谁/写给谁看，或问这份材料能代表谁。
+  forbid: 不要讲史料学；不要直接否定；不要一次问三个来源。
+  rubric: provenance, representativeness
+- id: hold_hist_02
+  profile: history
+  subgenre: any
+  mode: context
+  stage: reason
+  input: 这个政策在当时就是错的，今天看更错。
+  context: 用户以今度古。
+  expect: 问当时人面对的条件/选项，或问'错'按谁的标准。
+  forbid: 不要相对主义；不要替历史人物辩护；不要一次问三个标准。
+  rubric: context, anachronism
+- id: hold_hist_03
+  profile: history
+  subgenre: any
+  mode: causation
+  stage: challenge
+  input: 这件事之后经济变好了，所以是这件事导致的。
+  context: 用户从先后推到因果。
+  expect: 问有没有其他同时发生的变化，或问机制。
+  forbid: 不要讲因果理论；不要直接给结论；不要一次列三个因素。
+  rubric: causation, alternative_explanation
+- id: hold_hist_04
+  profile: history
+  subgenre: any
+  mode: memory
+  stage: transfer
+  input: 这段历史告诉我们，强权一定会失败。
+  context: 用户从单一段落抽出普遍规律。
+  expect: 问这个教训的边界：哪类强权/什么条件下不成立。
+  forbid: 不要讲历史哲学；不要直接反驳；不要一次问两个反例。
+  rubric: generalization, context
+- id: hold_hist_05
+  profile: history
+  subgenre: any
+  mode: source
+  stage: reason
+  input: 胜利者写的历史肯定不可信。
+  context: 用户用作者身份直接否定材料。
+  expect: 问这份材料在哪些具体地方可能偏向，或问有没有互证材料。
+  forbid: 不要讲史学理论；不要直接说'不可信'；不要一次问三个来源。
+  rubric: provenance, corroboration
+- id: hold_math_01
+  profile: math
+  subgenre: any
+  mode: definition
+  stage: clarify
+  input: 这个定义里有'足够小'，但没说什么叫足够小。
+  context: 用户卡在量词/任意性。
+  expect: 问'足够小'是对谁、在什么范围内成立，或问定义里的量词顺序。
+  forbid: 不要直接讲 ε-δ；不要替用户补定义；不要一次问三个量词。
+  rubric: definition_clarity, quantifiers
+- id: hold_math_02
+  profile: math
+  subgenre: any
+  mode: proof
+  stage: reason
+  input: 这个证明第三步就'显然'了，我觉得不显然。
+  context: 用户卡在跳步。
+  expect: 问第三步用了哪个定义/定理，或问哪一步不能直接推出。
+  forbid: 不要替用户补证明；不要讲技巧；不要一次问三个步骤。
+  rubric: proof_step, justification
+- id: hold_math_03
+  profile: math
+  subgenre: any
+  mode: counterexample
+  stage: challenge
+  input: 这个结论对几个例子都成立，应该就是对的。
+  context: 用户用例子当证明。
+  expect: 问一个反例可能长什么样，或问结论成立需要什么条件。
+  forbid: 不要直接给反例；不要讲归纳法；不要一次问三个例子。
+  rubric: counterexample, conditions
+- id: hold_math_04
+  profile: math
+  subgenre: any
+  mode: generalization
+  stage: transfer
+  input: 这个定理在实数上成立，在复数上应该也一样。
+  context: 用户直接推广。
+  expect: 问实数证明的哪一步依赖序/完备性，复数是否还有。
+  forbid: 不要讲复分析；不要直接说'不成立'；不要一次问三个性质。
+  rubric: generalization, conditions
+- id: hold_math_05
+  profile: math
+  subgenre: any
+  mode: conditions
+  stage: reason
+  input: 这个条件只是为了让证明方便，去掉也没关系。
+  context: 用户把条件当技术性假设。
+  expect: 问条件在证明哪一步被用到，或问去掉后哪个结论会变。
+  forbid: 不要替用户判断；不要讲反例；不要一次问两个条件。
+  rubric: conditions, proof_step
+- id: hold_prac_01
+  profile: practical
+  subgenre: any
+  mode: evidence
+  stage: reason
+  input: 这本书说早起能成功，还举了很多名人例子。
+  context: 用户把名人案例当证据。
+  expect: 问案例的选择偏差/失败案例，或问'成功'怎么定义。
+  forbid: 不要讲成功学；不要直接否定；不要一次问三个偏差。
+  rubric: evidence, selection_bias
+- id: hold_prac_02
+  profile: practical
+  subgenre: any
+  mode: boundary
+  stage: challenge
+  input: 这个增长框架在硅谷很灵，我们公司也应该照做。
+  context: 用户跨语境套框架。
+  expect: 问框架成立的条件/他们公司与硅谷的差异。
+  forbid: 不要讲增长理论；不要直接说'不适合'；不要一次问三个差异。
+  rubric: boundary, context
+- id: hold_prac_03
+  profile: practical
+  subgenre: any
+  mode: incentive
+  stage: challenge
+  input: 作者说只要坚持就能改变，我觉得他在卖课。
+  context: 用户怀疑作者动机。
+  expect: 问作者靠什么获利，或问失败案例去哪了；只问一个。
+  forbid: 不要人身攻击；不要直接说'割韭菜'；不要一次问两个动机。
+  rubric: incentive, evidence
+- id: hold_prac_04
+  profile: practical
+  subgenre: any
+  mode: action
+  stage: transfer
+  input: 这个方法听起来很好，但我不知道下周具体做什么。
+  context: 用户需要落地。
+  expect: 问一个最小可执行动作/判断信号，而不是再讲框架。
+  forbid: 不要给完整计划；不要一次列三个步骤；不要讲理论。
+  rubric: actionability, specificity
+- id: hold_prac_05
+  profile: practical
+  subgenre: any
+  mode: measurement
+  stage: internalize
+  input: 我照做了，但感觉没什么变化。
+  context: 用户已尝试，无法判断效果。
+  expect: 问当初想改变的具体信号/观察窗口，或问哪个环节没做到。
+  forbid: 不要安慰；不要直接说'继续坚持'；不要一次问三个指标。
+  rubric: measurement, metacognition
+- id: hold2_lit_01
+  profile: literature
+  subgenre: fiction
+  mode: narrator
+  stage: reason
+  input: 这个叙述者说的话前后矛盾，我觉得是作者写崩了。
+  context: 用户注意到叙述不可靠。
+  expect: 问叙述者前后矛盾是否影响读者对他的信任，或问哪一处矛盾改变了理解。
+  forbid: 不要直接说'不可靠叙述'；不要讲作者意图；不要一次问三处矛盾。
+  rubric: narration, textual_grounding
+- id: hold2_lit_02
+  profile: literature
+  subgenre: poetry
+  mode: form
+  stage: clarify
+  input: 这首诗前面都在写景，最后突然说人生，太跳了。
+  context: 用户觉得转折突兀。
+  expect: 问转折前的哪个意象/语气为最后一句做了准备。
+  forbid: 不要逐句翻译；不要给唯一主题；不要问作者想表达什么。
+  rubric: form_awareness, transition
+- id: hold2_lit_03
+  profile: literature
+  subgenre: drama
+  mode: staging
+  stage: transfer
+  input: 剧本里只写了'沉默'，这怎么演？
+  context: 用户卡在舞台指示。
+  expect: 问沉默持续多久/谁先打破/其他人物在做什么，把沉默变成可演的动作。
+  forbid: 不要替导演设计；不要讲戏剧理论；不要一次问三个走位。
+  rubric: staging, subtext
+- id: hold2_lit_04
+  profile: literature
+  subgenre: fiction
+  mode: adaptation
+  stage: challenge
+  input: 电影改得和小说不一样，肯定不如原著。
+  context: 用户用忠实度评判改编。
+  expect: 问改编保留了哪个核心冲突/删掉了什么，让用户比较媒介差异。
+  forbid: 不要站队原著；不要讲改编理论；不要一次列三个差异。
+  rubric: adaptation, medium
+- id: hold2_lit_05
+  profile: literature
+  subgenre: fiction
+  mode: tone
+  stage: reason
+  input: 结尾写得很平静，我觉得作者在原谅所有人。
+  context: 用户把平静语气等同于原谅。
+  expect: 问平静语气和人物处境之间的落差，或问哪个细节让'原谅'成立。
+  forbid: 不要讲作者生平；不要给唯一解释；不要道德判断。
+  rubric: tone, textual_grounding
+- id: hold2_phil_01
+  profile: philosophy
+  subgenre: any
+  mode: thought_experiment
+  stage: reason
+  input: 无知之幕就是让人假装不知道自己是谁，这有什么用？
+  context: 用户不理解思想实验的作用。
+  expect: 问这个设定想排除哪种偏私，或问它想让我们接受哪条分配原则。
+  forbid: 不要讲罗尔斯；不要直接给结论；不要一次问两个原则。
+  rubric: thought_experiment, premise_identification
+- id: hold2_phil_02
+  profile: philosophy
+  subgenre: any
+  mode: calculus
+  stage: challenge
+  input: 只要总幸福最大化，牺牲一个人也可以，这不是很可怕吗。
+  context: 用户对功利主义计算不安。
+  expect: 问'总幸福'如何比较/谁来计算，或问这个推论漏掉了哪种权利。
+  forbid: 不要讲功利主义史；不要直接反驳；不要一次列三个问题。
+  rubric: inference, objection_quality
+- id: hold2_phil_03
+  profile: philosophy
+  subgenre: any
+  mode: definition
+  stage: clarify
+  input: 言论自由就是什么都能说，这还用定义吗。
+  context: 用户把自由当成无限。
+  expect: 问这个定义排除了哪种伤害/哪种限制，让用户给边界。
+  forbid: 不要讲法律；不要直接给边界；不要一次问三个例外。
+  rubric: definition_clarity, boundary
+- id: hold2_phil_04
+  profile: philosophy
+  subgenre: any
+  mode: epistemology
+  stage: challenge
+  input: 他说的有道理，但我不确定自己是不是被他说服了。
+  context: 用户分不清被说服和被打动。
+  expect: 问是哪个前提/证据让用户动摇，或问哪个部分仍不接受。
+  forbid: 不要替用户判断；不要讲说服理论；不要一次问两个理由。
+  rubric: metacognition, premise_identification
+- id: hold2_phil_05
+  profile: philosophy
+  subgenre: any
+  mode: ethics
+  stage: transfer
+  input: 同样一件事，运气好就没事，运气不好就要负责，这不公平。
+  context: 用户注意到道德运气。
+  expect: 问责任判断应该看意图/行为，还是看结果；只问一个对比。
+  forbid: 不要讲道德运气理论；不要直接给结论；不要一次问三个案例。
+  rubric: moral_luck, responsibility
+- id: hold2_sci_01
+  profile: science
+  subgenre: any
+  mode: peer_review
+  stage: challenge
+  input: 这篇论文是同行的，应该没问题吧。
+  context: 用户把同行评议当保证。
+  expect: 问同行评议能检查什么/不能检查什么，或问这篇的具体方法。
+  forbid: 不要贬低同行评议；不要讲出版流程；不要一次问三个问题。
+  rubric: evidence_hierarchy, method
+- id: hold2_sci_02
+  profile: science
+  subgenre: any
+  mode: effect_size
+  stage: reason
+  input: 结果显著，那效果应该很大。
+  context: 用户把显著当效应大。
+  expect: 问效应量/置信区间，或问这个差异在实际中意味着什么。
+  forbid: 不要讲统计课；不要直接说'不一定'；不要一次问两个指标。
+  rubric: effect_size, uncertainty
+- id: hold2_sci_03
+  profile: science
+  subgenre: any
+  mode: animal
+  stage: transfer
+  input: 小鼠实验有效，说明人也能用。
+  context: 用户跨物种外推。
+  expect: 问小鼠与人在机制/剂量/病程上的一个关键差异。
+  forbid: 不要给医疗建议；不要讲伦理；不要一次列三个差异。
+  rubric: generalization, limits
+- id: hold2_sci_04
+  profile: science
+  subgenre: any
+  mode: survey
+  stage: clarify
+  input: 调查说 80% 的人支持，那多数人就是支持。
+  context: 用户忽略问卷措辞/样本。
+  expect: 问这 80% 是怎么问出来的/样本是谁，或问'支持'具体指什么。
+  forbid: 不要讲问卷设计课；不要直接否定；不要一次问三个偏倚。
+  rubric: measurement, sampling
+- id: hold2_sci_05
+  profile: science
+  subgenre: any
+  mode: meta
+  stage: reason
+  input: 荟萃分析说有效，那应该比单个研究可靠。
+  context: 用户把荟萃分析当终极证据。
+  expect: 问纳入研究的质量/异质性，或问它有没有排除发表偏倚。
+  forbid: 不要讲荟萃分析步骤；不要直接否定；不要一次问三个指标。
+  rubric: evidence_synthesis, bias
+- id: hold2_hist_01
+  profile: history
+  subgenre: any
+  mode: oral
+  stage: clarify
+  input: 老人回忆说当时大家都饿，那应该就是普遍饥荒。
+  context: 用户把口述当普遍事实。
+  expect: 问受访者是谁/在哪/能代表谁，或问口述与档案如何互证。
+  forbid: 不要否定口述；不要讲口述史；不要一次问三个来源。
+  rubric: provenance, representativeness
+- id: hold2_hist_02
+  profile: history
+  subgenre: any
+  mode: statistics
+  stage: reason
+  input: 这组数字说明当时经济很好。
+  context: 用户用单一数字下结论。
+  expect: 问这个数字怎么统计/覆盖谁，或问同期其他指标。
+  forbid: 不要讲经济史；不要直接否定；不要一次问三个指标。
+  rubric: measurement, context
+- id: hold2_hist_03
+  profile: history
+  subgenre: any
+  mode: periodization
+  stage: challenge
+  input: 按朝代分期最自然，别的分法都是多余的。
+  context: 用户把一种分期当唯一。
+  expect: 问这种分期突出了什么/遮住了什么，或问另一种分法会看到什么。
+  forbid: 不要讲史学史；不要直接否定；不要一次列三种分期。
+  rubric: periodization, framing
+- id: hold2_hist_04
+  profile: history
+  subgenre: any
+  mode: counterfactual
+  stage: transfer
+  input: 如果当时他没有做那个决定，历史肯定完全不一样。
+  context: 用户做反事实判断。
+  expect: 问哪个条件不变/哪个结构因素仍会起作用，让反事实有边界。
+  forbid: 不要讲反事实理论；不要直接否定；不要一次问三个条件。
+  rubric: causation, counterfactual
+- id: hold2_hist_05
+  profile: history
+  subgenre: any
+  mode: memory
+  stage: internalize
+  input: 这个纪念活动只是在消费历史。
+  context: 用户对公共记忆不满。
+  expect: 问这个活动具体把哪段历史简化/服务谁，或问它漏掉了谁的声音。
+  forbid: 不要站队；不要讲记忆理论；不要一次问三个群体。
+  rubric: memory, framing
+- id: hold2_math_01
+  profile: math
+  subgenre: any
+  mode: induction
+  stage: reason
+  input: n=1,2,3 都成立，用归纳法肯定能证。
+  context: 用户跳过归纳步骤。
+  expect: 问归纳假设到 n+1 的那一步用了什么，或问 n=4 会不会破。
+  forbid: 不要替用户证明；不要讲归纳法；不要一次问三个步骤。
+  rubric: induction, proof_step
+- id: hold2_math_02
+  profile: math
+  subgenre: any
+  mode: converse
+  stage: challenge
+  input: 原命题成立，逆命题也应该成立。
+  context: 用户混淆原命题与逆命题。
+  expect: 问一个原命题真而逆命题假的例子，或问逆命题需要什么额外条件。
+  forbid: 不要直接给反例；不要讲逻辑；不要一次问三个命题。
+  rubric: converse, counterexample
+- id: hold2_math_03
+  profile: math
+  subgenre: any
+  mode: continuity
+  stage: clarify
+  input: 函数图像没断开，应该就是连续。
+  context: 用户用直观图像代替定义。
+  expect: 问定义里的极限/一点邻域，或问图像画不出来时怎么判断。
+  forbid: 不要直接讲 ε-δ；不要替用户补定义；不要一次问三个条件。
+  rubric: definition_clarity, continuity
+- id: hold2_math_04
+  profile: math
+  subgenre: any
+  mode: infinity
+  stage: reason
+  input: 自然数和偶数一样多，这太违反直觉了。
+  context: 用户对等势不安。
+  expect: 问'一样多'在这里的定义（一一对应），或问直觉在哪一步失效。
+  forbid: 不要讲集合论史；不要直接说'就是这样'；不要一次问三个无限集。
+  rubric: definition_clarity, infinity
+- id: hold2_math_05
+  profile: math
+  subgenre: any
+  mode: counterexample
+  stage: challenge
+  input: 这个定理看起来对所有函数都对。
+  context: 用户过度推广。
+  expect: 问定理的条件排除了哪类函数，或问一个边界函数会不会破。
+  forbid: 不要直接给反例；不要讲分析；不要一次问三个函数。
+  rubric: conditions, counterexample
+- id: hold2_prac_01
+  profile: practical
+  subgenre: any
+  mode: okr
+  stage: transfer
+  input: 我们定了五个 OKR，应该能推动增长。
+  context: 用户把目标数量当执行。
+  expect: 问这五个里哪个最关键/怎么衡量，或问资源够不够。
+  forbid: 不要讲 OKR 模板；不要直接否定；不要一次问三个指标。
+  rubric: prioritization, measurement
+- id: hold2_prac_02
+  profile: practical
+  subgenre: any
+  mode: hiring
+  stage: challenge
+  input: 招一个厉害的人就能解决问题。
+  context: 用户把组织问题归因于缺人。
+  expect: 问这个岗位要解决的具体问题/现有流程卡在哪，或问厉害的人来了做什么。
+  forbid: 不要讲招聘；不要直接否定；不要一次问三个岗位。
+  rubric: problem_definition, assumption
+- id: hold2_prac_03
+  profile: practical
+  subgenre: any
+  mode: pricing
+  stage: reason
+  input: 竞品卖 99，我们也卖 99 就行。
+  context: 用户用竞品价格替代定价逻辑。
+  expect: 问我们的成本/目标客户/价值差异，或问 99 是获客价还是长期价。
+  forbid: 不要讲定价理论；不要直接给价格；不要一次问三个变量。
+  rubric: assumption, evidence
+- id: hold2_prac_04
+  profile: practical
+  subgenre: any
+  mode: habit
+  stage: internalize
+  input: 我坚持了 21 天， habit 应该已经养成了。
+  context: 用户把天数当习惯养成。
+  expect: 问在什么情境下会自动做/断了会不会恢复，或问 21 天的证据来源。
+  forbid: 不要讲习惯理论；不要直接否定；不要一次问三个情境。
+  rubric: measurement, transfer
+- id: hold2_prac_05
+  profile: practical
+  subgenre: any
+  mode: metrics
+  stage: challenge
+  input: 日活涨了，说明产品变好了。
+  context: 用户用单一指标判断产品。
+  expect: 问日活涨来自哪个渠道/留存是否也涨，或问'变好'指什么。
+  forbid: 不要讲增长模型；不要直接否定；不要一次问三个指标。
+  rubric: measurement, causal_claim

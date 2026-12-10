@@ -1,0 +1,96 @@
+name: ReadDeep
+options:
+  bundleIdPrefix: com.readdeep
+  deploymentTarget:
+    iOS: "18.0"
+  createIntermediateGroups: true
+  xcodeVersion: "27.0"
+
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    ENABLE_USER_SCRIPT_SANDBOXING: NO
+    # The agent sandbox blocks the nested sandbox that the Swift macro plugin
+    # host creates (SwiftUI @State, Swift Testing #expect). Keep macros working.
+    OTHER_SWIFT_FLAGS: "$(inherited) -Xfrontend -disable-sandbox"
+
+targets:
+  ReadDeep:
+    type: application
+    platform: iOS
+    sources:
+      - path: ReadDeep
+        excludes:
+          - Resources
+      - path: ReadDeep/Resources
+        buildPhase: resources
+      # ReadDeepCore is developed as a SwiftPM package (fast `swift test` on
+      # macOS) and compiled into the app from the same source files, so there
+      # is exactly one source of truth and no Xcode package-resolution step.
+      - path: ../Packages/ReadDeepCore/Sources/ReadDeepCore
+        excludes:
+          - Resources
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.readdeep.app
+        PRODUCT_NAME: ReadDeep
+        MARKETING_VERSION: "0.2"
+        CURRENT_PROJECT_VERSION: "2"
+        TARGETED_DEVICE_FAMILY: "1"
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
+        GENERATE_INFOPLIST_FILE: YES
+        INFOPLIST_KEY_CFBundleDisplayName: 读透
+        INFOPLIST_KEY_UIApplicationSceneManifest_Generation: YES
+        INFOPLIST_KEY_UILaunchScreen_Generation: YES
+        INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone: UIInterfaceOrientationPortrait
+        INFOPLIST_KEY_UIStatusBarStyle: UIStatusBarStyleDefault
+        CODE_SIGN_STYLE: Automatic
+        DEVELOPMENT_TEAM: ""
+
+  ReadDeepTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources:
+      - path: ReadDeepTests
+    dependencies:
+      - target: ReadDeep
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.readdeep.app.tests
+        GENERATE_INFOPLIST_FILE: YES
+        CODE_SIGN_STYLE: Automatic
+        DEVELOPMENT_TEAM: ""
+
+  ReadDeepUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources:
+      - path: ReadDeepUITests
+    dependencies:
+      - target: ReadDeep
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.readdeep.app.uitests
+        GENERATE_INFOPLIST_FILE: YES
+        TEST_TARGET_NAME: ReadDeep
+        CODE_SIGN_STYLE: Automatic
+        DEVELOPMENT_TEAM: ""
+
+schemes:
+  ReadDeep:
+    build:
+      targets:
+        ReadDeep: all
+        ReadDeepTests: [test]
+        ReadDeepUITests: [test]
+    run:
+      config: Debug
+    test:
+      config: Debug
+      gatherCoverageData: false
+      targets:
+        - name: ReadDeepTests
+        - name: ReadDeepUITests
+    archive:
+      config: Release

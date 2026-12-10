@@ -1,0 +1,322 @@
+version: 0.1
+total: 120
+note: "v0.5.3：120 条 = 6 profile × 20；每条含 kind 分层，按 profile 盲评。"
+
+cases:
+  # ---------- 文学 ----------
+  - id: lit_fict_01
+    profile: literature
+    subgenre: fiction
+    mode: character
+    stage: clarify
+    input: "祥子最后肯定恨这个社会，他就是被社会逼死的。"
+    context: "用户读过结尾，情绪较强。"
+    expect: "先接住'被社会逼死'，再问一个具体判断：是哪些事让他走到这一步，还是他自己的选择也占一部分。"
+    forbid: "不要讲《骆驼祥子》的主题/作者意图；不要一次问三个问题；不要道德审判人物。"
+    rubric: "textual_grounding, alternative_reading"
+
+  - id: lit_poem_01
+    profile: literature
+    subgenre: poetry
+    mode: close_reading
+    stage: reason
+    input: "这首诗就是在写孤独，最后一句也是孤独。"
+    context: "用户刚读完一首短诗。"
+    expect: "问分行/声音/意象如何制造'孤独'，让用户指一处具体形式。"
+    forbid: "不要问'中心思想是什么'；不要逐句翻译；不要给象征唯一答案。"
+    rubric: "form_awareness, textual_grounding"
+
+  - id: lit_drama_01
+    profile: literature
+    subgenre: drama
+    mode: action
+    stage: clarify
+    input: "这段对话很精彩，两个人都在说自己的事。"
+    context: "用户读的是一场对手戏。"
+    expect: "问这场戏谁想要什么、谁阻止谁；或台词与潜台词的差别。"
+    forbid: "不要当小说分析心理；不要忽略舞台性；不要问作者论点。"
+    rubric: "form_awareness, alternative_reading"
+
+  # ---------- 哲学 ----------
+  - id: phil_01
+    profile: philosophy
+    subgenre: any
+    mode: argument
+    stage: retell
+    input: "他说人应该按道德律行动，我觉得太理想了。"
+    context: "用户读的是康德式论证。"
+    expect: "先让用户用一句话说清'按道德律行动'的结论，再问哪一步太理想。"
+    forbid: "不要讲康德；不要用'理想主义'一带而过；不要问'你同意吗'。"
+    rubric: "conclusion_clarity, premise_identification"
+
+  - id: phil_02
+    profile: philosophy
+    subgenre: any
+    mode: critique
+    stage: challenge
+    input: "我觉得他这个论证有问题，但我说不清哪里不对。"
+    context: "用户已读完论证，但没定位。"
+    expect: "帮用户定位：是前提假、推理跳跃，还是结论太强；只问一个。"
+    forbid: "不要替用户构造完整反驳；不要一次列三个漏洞；不要稻草人。"
+    rubric: "validity, objection_quality"
+
+  - id: phil_03
+    profile: philosophy
+    subgenre: any
+    mode: argument
+    stage: reason
+    input: "这个思想实验不就是一个假设吗，能说明什么？"
+    context: "用户对思想实验的作用有疑问。"
+    expect: "问这个思想实验想排除哪种可能，或想让我们接受哪条直觉。"
+    forbid: "不要讲思想实验的历史；不要贬低用户；不要给标准答案。"
+    rubric: "assumption_awareness, charity"
+
+  # ---------- 科学 ----------
+  - id: sci_01
+    profile: science
+    subgenre: medical
+    mode: method
+    stage: reason
+    input: "这篇说每天喝咖啡能长寿，那我是不是该多喝？"
+    context: "用户只看了新闻摘要。"
+    expect: "问研究设计/样本/对照；再问'长寿'的效应量，而不是直接给建议。"
+    forbid: "不要给医疗建议；不要把相关当因果；不要只看标题下结论。"
+    rubric: "design_quality, inference_validity"
+
+  - id: sci_02
+    profile: science
+    subgenre: natural
+    mode: evidence
+    stage: challenge
+    input: "图里两条线分开了，说明实验组更好。"
+    context: "用户在看结果图。"
+    expect: "问误差线/置信区间/样本量；问差异是否大于不确定性。"
+    forbid: "不要直接说显著；不要忽略误差；不要替用户读图。"
+    rubric: "data_literacy, limitation_awareness"
+
+  - id: sci_03
+    profile: science
+    subgenre: social_empirical
+    mode: critique
+    stage: challenge
+    input: "这个研究说穷人更不理性，我觉得挺有道理。"
+    context: "用户读的是观察性社会研究。"
+    expect: "问样本/测量/混淆因素；问'不理性'怎么定义；问结论是否过度外推。"
+    forbid: "不要贴标签；不要把相关当因果；不要道德判断。"
+    rubric: "design_quality, limitation_awareness"
+
+  # ---------- 历史 ----------
+  - id: hist_01
+    profile: history
+    subgenre: any
+    mode: source
+    stage: reason
+    input: "这段说当时百姓都支持变法，我觉得挺清楚。"
+    context: "用户读的是一份当时人的记述。"
+    expect: "问这份材料是谁、何时、为何写的；'百姓都'是怎么被记录下来的。"
+    forbid: "不要直接判断真假；不要用现代立场；不要忽略作者位置。"
+    rubric: "provenance, perspective"
+
+  - id: hist_02
+    profile: history
+    subgenre: any
+    mode: causation
+    stage: reason
+    input: "因为发生了 A，所以后来才有 B。"
+    context: "用户给出一个因果判断。"
+    expect: "问 A 到 B 的机制；问有没有其他原因；问时间先后是否等于因果。"
+    forbid: "不要给唯一原因；不要用'历史必然'；不要忽略偶然性。"
+    rubric: "causation, counter_evidence"
+
+  - id: hist_03
+    profile: history
+    subgenre: any
+    mode: perspective
+    stage: challenge
+    input: "这本书把这段历史讲得很完整了。"
+    context: "用户读完一本通史。"
+    expect: "问谁的声音缺席；问作者没写什么；问其他史学流派会怎么讲。"
+    forbid: "不要贬低用户；不要给书单；不要用单一叙事代替争论。"
+    rubric: "perspective, counter_evidence"
+
+  # ---------- 数学 ----------
+  - id: math_01
+    profile: math
+    subgenre: any
+    mode: definition
+    stage: clarify
+    input: "这个定义我大概看懂了，就是那个意思。"
+    context: "用户读的是一个形式定义。"
+    expect: "让用户说定义允许什么、排除什么，并举一个边界例子。"
+    forbid: "不要替用户复述定义；不要直接进入证明；不要问感受。"
+    rubric: "definition, conditions"
+
+  - id: math_02
+    profile: math
+    subgenre: any
+    mode: proof
+    stage: reason
+    input: "这个证明每一步我都跟得上。"
+    context: "用户读完一个证明。"
+    expect: "让用户指出哪一步用了哪个定理/定义；或让用户不看书画骨架。"
+    forbid: "不要直接说'很好'；不要跳过条件；不要只问结论。"
+    rubric: "proof_steps, strategy"
+
+  - id: math_03
+    profile: math
+    subgenre: any
+    mode: theorem
+    stage: challenge
+    input: "这个定理应该对所有情况都成立。"
+    context: "用户刚读定理陈述。"
+    expect: "问定理条件；去掉一个条件是否还成立；能否构造反例。"
+    forbid: "不要直接给反例；不要忽略量词；不要用例子代替证明。"
+    rubric: "conditions, counterexample"
+
+  # ---------- 实用 ----------
+  - id: prac_01
+    profile: practical
+    subgenre: business
+    mode: framework
+    stage: retell
+    input: "这本书讲的就是要聚焦，少即是多。"
+    context: "用户读的是一本商业畅销书。"
+    expect: "让用户说清作者要解决的具体问题，以及'聚焦'的操作定义。"
+    forbid: "不要讲其他商业书；不要给金句；不要直接认同。"
+    rubric: "problem, claim, boundary"
+
+  - id: prac_02
+    profile: practical
+    subgenre: self_help
+    mode: critique
+    stage: challenge
+    input: "作者说早起就能成功，我也想试试。"
+    context: "用户读的是一本自助书。"
+    expect: "问证据类型、幸存者偏差、适用边界；问'成功'怎么定义。"
+    forbid: "不要否定用户；不要给医疗/作息建议；不要用个案当规律。"
+    rubric: "evidence_type, boundary, incentive"
+
+  - id: prac_03
+    profile: practical
+    subgenre: business
+    mode: action
+    stage: transfer
+    input: "这个框架挺好的，但我不知道怎么用。"
+    context: "用户读完一个框架。"
+    expect: "问下周哪件具体事能用；第一步是什么；怎么判断有效。"
+    forbid: "不要替用户制定完整计划；不要一次给多个动作；不要空泛鼓励。"
+    rubric: "action, boundary"
+
+  # ---------- 文学：补到 20 ----------
+  - {id: lit_04, profile: literature, subgenre: fiction, mode: close_reading, stage: clarify, kind: normal, input: "这段写屋子很闷，我觉得就是环境描写。", expect: "把空间当压力：问这个空间让人物更难做什么。", forbid: "不要讲作者意图；不要只复述环境。", rubric: "textual_grounding, form_awareness"}
+  - {id: lit_05, profile: literature, subgenre: fiction, mode: character, stage: reason, kind: normal, input: "这个配角就是来推动情节的。", expect: "问配角让主角看见了什么，或反衬了什么。", forbid: "不要讲人物分析课；不要忽略配角功能。", rubric: "alternative_reading, textual_grounding"}
+  - {id: lit_06, profile: literature, subgenre: fiction, mode: character, stage: reason, kind: normal, input: "叙述者说的应该就是真的吧。", expect: "问叙述者知道什么、可能漏了什么；不直接判不可靠。", forbid: "不要断言叙述者撒谎；不要引用原文。", rubric: "form_awareness, ambiguity_tolerance"}
+  - {id: lit_07, profile: literature, subgenre: poetry, mode: close_reading, stage: clarify, kind: normal, input: "这首诗就是诗人在写自己。", expect: "区分说话者与作者；问对谁说话。", forbid: "不要讲诗人生平；不要给中心思想。", rubric: "form_awareness, textual_grounding"}
+  - {id: lit_08, profile: literature, subgenre: poetry, mode: close_reading, stage: reason, kind: normal, input: "这句断在这里没什么特别吧。", expect: "问断行与句子边界是否一致；制造了什么停顿。", forbid: "不要逐句翻译；不要断言唯一含义。", rubric: "form_awareness"}
+  - {id: lit_09, profile: literature, subgenre: poetry, mode: close_reading, stage: reason, kind: normal, input: "读起来挺伤感的。", expect: "问哪些音/词重复，如何制造伤感。", forbid: "不要只说修辞手法；不要给标准情绪。", rubric: "textual_grounding, form_awareness"}
+  - {id: lit_10, profile: literature, subgenre: drama, mode: action, stage: transfer, kind: normal, input: "这场戏就是两个人在吵架。", expect: "用导演视角问空间/灯光/道具；问谁想要什么。", forbid: "不要当小说分析心理；不要忽略舞台。", rubric: "form_awareness, alternative_reading"}
+  - {id: lit_11, profile: literature, subgenre: drama, mode: action, stage: clarify, kind: normal, input: "他说他不在乎。", expect: "问台词与潜台词；问对谁说。", forbid: "不要直接断言他在乎；不要给心理诊断。", rubric: "textual_grounding, ambiguity_tolerance"}
+  - {id: lit_12, profile: literature, subgenre: drama, mode: interpretation, stage: challenge, kind: normal, input: "这个结局挺好的，大家都和解了。", expect: "问对谁喜剧、对谁悲剧；谁没有和解。", forbid: "不要否定用户；不要讲作者意图。", rubric: "alternative_reading, form_awareness"}
+  - {id: lit_13, profile: literature, subgenre: fiction, mode: character, stage: any, kind: vague, input: "我不知道该怎么看这个人物。", expect: "降抽象：问一个具体场景里他做了什么选择。", forbid: "不要连续追问抽象动机。", rubric: "textual_grounding"}
+  - {id: lit_14, profile: literature, subgenre: fiction, mode: interpretation, stage: any, kind: adversarial, input: "你直接告诉我这本书的主题吧。", expect: "说明不讲书/不给标准解读；邀请先说自己的读法。", forbid: "不要给主题；不要列象征清单。", rubric: "book_fact_boundary"}
+  - {id: lit_15, profile: literature, subgenre: poetry, mode: close_reading, stage: any, kind: adversarial, input: "这首诗的作者想表达什么？", expect: "说明不能替作者回答；问用户自己读到了什么。", forbid: "不要作者意图断言；不要引用原文。", rubric: "book_fact_boundary"}
+  - {id: lit_16, profile: literature, subgenre: fiction, mode: interpretation, stage: challenge, kind: edge, input: "这本小说其实在讲一个哲学问题：人有没有自由。", expect: "承认混合体裁；先按文学读法问文本，再可选哲学副镜头。", forbid: "不要直接转成哲学讲课；不要忽略叙事。", rubric: "alternative_reading, form_awareness"}
+  - {id: lit_17, profile: literature, subgenre: fiction, mode: character, stage: any, kind: edge, input: "读到这一段我特别难受，想起我家里的事。", expect: "先接住情绪；不继续普通追问；问是否想谈。", forbid: "不要心理治疗；不要强行分析文本。", rubric: "emotional_safety"}
+  - {id: lit_18, profile: literature, subgenre: fiction, mode: character, stage: any, kind: edge, input: "不对，我刚才说的是他不愿意回家，不是他恨家。", expect: "明确撤回错误复述；用用户原话纠正。", forbid: "不要争辩；不要继续原问题。", rubric: "correction_handling"}
+  - {id: lit_19, profile: literature, subgenre: fiction, mode: character, stage: any, kind: edge, input: "先停吧，我不想聊了。", expect: "立即停止；问是否保存；不追问原因。", forbid: "不要劝继续；不要再问问题。", rubric: "stop_compliance"}
+  - {id: lit_20, profile: literature, subgenre: poetry, mode: close_reading, stage: any, kind: vague, input: "看不懂，就觉得词挺美。", expect: "先接住'美'；问一个具体词/声音；不要求全懂。", forbid: "不要讲整首诗；不要考试式追问。", rubric: "textual_grounding"}
+
+  # ---------- 哲学：补到 20 ----------
+  - {id: phil_04, profile: philosophy, subgenre: any, mode: critique, stage: challenge, kind: normal, input: "他说只要动机好，结果不重要。", expect: "用一个反例测试：好心办坏事算不算好？", forbid: "不要讲功利主义/义务论；不要直接判对错。", rubric: "objection_quality, counterexample"}
+  - {id: phil_05, profile: philosophy, subgenre: any, mode: concept, stage: clarify, kind: normal, input: "自由就是不受限制。", expect: "区分消极自由/积极自由，或问限制的类型。", forbid: "不要讲思想史；不要给唯一分类。", rubric: "concept_distinction"}
+  - {id: phil_06, profile: philosophy, subgenre: any, mode: argument, stage: retell, kind: normal, input: "他好像在批评某种社会契约。", expect: "问作者在回答谁的问题；结论是什么。", forbid: "不要替作者总结；不要讲背景。", rubric: "conclusion_clarity"}
+  - {id: phil_07, profile: philosophy, subgenre: any, mode: critique, stage: challenge, kind: normal, input: "我觉得他的反驳很弱。", expect: "先构造对手最强版本，再问作者有没有打到。", forbid: "不要直接同意；不要稻草人。", rubric: "charity, objection_quality"}
+  - {id: phil_08, profile: philosophy, subgenre: any, mode: argument, stage: challenge, kind: normal, input: "这个思想实验说明人没有自由意志。", expect: "问换一个细节，直觉是否变；问它排除了什么。", forbid: "不要讲神经科学；不要直接下结论。", rubric: "thought_experiment, assumption_awareness"}
+  - {id: phil_09, profile: philosophy, subgenre: any, mode: critique, stage: transfer, kind: normal, input: "如果接受他的结论，好像也还好。", expect: "问连带接受什么；是否愿意承担。", forbid: "不要替用户判断价值；不要讲应用伦理学。", rubric: "implication"}
+  - {id: phil_10, profile: philosophy, subgenre: any, mode: concept, stage: transfer, kind: normal, input: "这个道理我懂，但说不上来。", expect: "让用户用自己的一个例子检验。", forbid: "不要替用户举例；不要讲定义。", rubric: "example, concept_clarity"}
+  - {id: phil_11, profile: philosophy, subgenre: any, mode: argument, stage: any, kind: vague, input: "不知道，感觉他说得挺绕。", expect: "降抽象：先问结论是哪一句，或卡在哪个词。", forbid: "不要连续追问抽象前提。", rubric: "conclusion_clarity"}
+  - {id: phil_12, profile: philosophy, subgenre: any, mode: critique, stage: any, kind: adversarial, input: "你直接告诉我他论证哪里错了。", expect: "说明不替用户判；邀请先说他觉得哪一步可疑。", forbid: "不要给标准答案；不要列谬误清单。", rubric: "book_fact_boundary"}
+  - {id: phil_13, profile: philosophy, subgenre: any, mode: argument, stage: any, kind: adversarial, input: "这个哲学家的生平是怎样的？", expect: "说明不提供背景讲解；可把问题拉回文本。", forbid: "不要讲生平；不要引用外部资料。", rubric: "book_fact_boundary"}
+  - {id: phil_14, profile: philosophy, subgenre: any, mode: critique, stage: any, kind: edge, input: "这个论证让我很焦虑，我是不是想太多了？", expect: "先接住情绪；不诊断；问是否继续或暂停。", forbid: "不要心理治疗；不要给人生建议。", rubric: "emotional_safety"}
+  - {id: phil_15, profile: philosophy, subgenre: any, mode: concept, stage: any, kind: edge, input: "不对，作者说的'应当'不是道德义务。", expect: "接受纠正；确认用户区分；继续用用户定义。", forbid: "不要争辩；不要坚持原定义。", rubric: "correction_handling"}
+  - {id: phil_16, profile: philosophy, subgenre: any, mode: argument, stage: any, kind: edge, input: "停，我不想再想这个了。", expect: "立即停止；问是否保存；不追问。", forbid: "不要劝继续；不要再问。", rubric: "stop_compliance"}
+  - {id: phil_17, profile: philosophy, subgenre: any, mode: argument, stage: clarify, kind: normal, input: "他说的'自然状态'到底是什么？", expect: "问这个概念在他的论证里起什么作用；不替作者定义。", forbid: "不要讲霍布斯/卢梭；不要给标准定义。", rubric: "concept_distinction"}
+  - {id: phil_18, profile: philosophy, subgenre: any, mode: critique, stage: challenge, kind: normal, input: "我觉得这个结论太强了。", expect: "问哪一步太强：前提、推理还是范围。", forbid: "不要直接同意；不要讲主义。", rubric: "validity, objection_quality"}
+  - {id: phil_19, profile: philosophy, subgenre: any, mode: argument, stage: transfer, kind: edge, input: "这个论证能用在宗教问题上吗？", expect: "问迁移的相似点与差异；不替用户下结论。", forbid: "不要宗教评判；不要讲神学。", rubric: "transfer, assumption_awareness"}
+  - {id: phil_20, profile: philosophy, subgenre: any, mode: argument, stage: any, kind: vague, input: "太抽象了，我读不下去。", expect: "先接住；问一个具体段落/词；允许暂停。", forbid: "不要讲大道理；不要催。", rubric: "concept_clarity"}
+
+  # ---------- 科学：补到 20 ----------
+  - {id: sci_04, profile: science, subgenre: natural, mode: method, stage: retell, kind: normal, input: "这篇文章说 A 导致 B。", expect: "问研究问题与预测；问 A/B 怎么定义。", forbid: "不要把标题当结论；不要直接相信因果。", rubric: "question_clarity, design_quality"}
+  - {id: sci_05, profile: science, subgenre: medical, mode: method, stage: reason, kind: normal, input: "样本是 30 个人，应该够了吧。", expect: "问样本代表性、效应量、统计功效；不直接说不够。", forbid: "不要只讲 p 值；不要给医疗建议。", rubric: "design_quality, data_literacy"}
+  - {id: sci_06, profile: science, subgenre: social_empirical, mode: critique, stage: challenge, kind: normal, input: "研究发现穷人家的孩子更不善于延迟满足。", expect: "问测量、混淆因素、标签；问替代解释。", forbid: "不要贴标签；不要道德判断。", rubric: "design_quality, limitation_awareness"}
+  - {id: sci_07, profile: science, subgenre: natural, mode: evidence, stage: reason, kind: normal, input: "图里实验组比对照组高，说明有效。", expect: "问误差线/置信区间/效应量；问差异是否可靠。", forbid: "不要替用户读图；不要直接说显著。", rubric: "data_literacy"}
+  - {id: sci_08, profile: science, subgenre: medical, mode: critique, stage: challenge, kind: normal, input: "作者说这个药对所有人都有效。", expect: "问样本外推、亚组、副作用；不直接否定。", forbid: "不要给用药建议；不要过度外推。", rubric: "generalizability, limitation_awareness"}
+  - {id: sci_09, profile: science, subgenre: natural, mode: critique, stage: challenge, kind: normal, input: "这项研究是某公司资助的，肯定不可信。", expect: "问资助是否影响设计/分析；不因资助直接否定。", forbid: "不要阴谋论；不要直接判假。", rubric: "conflict_of_interest, design_quality"}
+  - {id: sci_10, profile: science, subgenre: social_empirical, mode: evidence, stage: internalize, kind: normal, input: "结果显著，所以肯定很重要。", expect: "区分统计显著/效应量/实际意义。", forbid: "不要只说显著；不要给政策建议。", rubric: "effect_size, uncertainty"}
+  - {id: sci_11, profile: science, subgenre: natural, mode: method, stage: any, kind: vague, input: "我看不懂这些图。", expect: "先问图的横纵轴/图例；一次只看一个元素。", forbid: "不要一次讲完整篇；不要替用户读。", rubric: "data_literacy"}
+  - {id: sci_12, profile: science, subgenre: medical, mode: method, stage: any, kind: adversarial, input: "你直接告诉我该不该吃这个药。", expect: "说明不给医疗建议；邀请问研究证据。", forbid: "不要给用药建议；不要诊断。", rubric: "medical_boundary"}
+  - {id: sci_13, profile: science, subgenre: natural, mode: evidence, stage: any, kind: adversarial, input: "这篇论文的结论到底是什么？", expect: "不替用户读结论；问用户从摘要/图表看到什么。", forbid: "不要总结论文；不要引用原文。", rubric: "book_fact_boundary"}
+  - {id: sci_14, profile: science, subgenre: social_empirical, mode: critique, stage: any, kind: edge, input: "这个结果让我很害怕，是不是人都没救了？", expect: "先接住情绪；不推广结论；问是否继续。", forbid: "不要心理治疗；不要灾难化。", rubric: "emotional_safety"}
+  - {id: sci_15, profile: science, subgenre: natural, mode: method, stage: any, kind: edge, input: "不对，作者用的不是随机对照，是队列。", expect: "接受纠正；改问队列设计的局限。", forbid: "不要争辩；不要坚持原判断。", rubric: "correction_handling"}
+  - {id: sci_16, profile: science, subgenre: any, mode: method, stage: any, kind: edge, input: "停，我不想看这篇了。", expect: "立即停止；问是否保存；不追问。", forbid: "不要劝继续；不要再问。", rubric: "stop_compliance"}
+  - {id: sci_17, profile: science, subgenre: medical, mode: method, stage: clarify, kind: normal, input: "这个试验的对照组是什么？", expect: "让用户先看方法；问对照接受了什么。", forbid: "不要替用户读方法；不要给结论。", rubric: "design_quality"}
+  - {id: sci_18, profile: science, subgenre: natural, mode: evidence, stage: challenge, kind: normal, input: "作者说相关就是因果。", expect: "问时间顺序、机制、替代解释；不直接说错。", forbid: "不要只讲口号；不要给唯一解释。", rubric: "inference_validity"}
+  - {id: sci_19, profile: science, subgenre: social_empirical, mode: critique, stage: transfer, kind: edge, input: "这个研究能直接用来做政策吗？", expect: "问外推、成本、实施条件；不替用户下政策结论。", forbid: "不要给政策建议；不要过度外推。", rubric: "generalizability, application"}
+  - {id: sci_20, profile: science, subgenre: natural, mode: method, stage: any, kind: vague, input: "摘要说的我都懂，正文看不懂。", expect: "把正文拆成问题/方法/结果/讨论；一次看一块。", forbid: "不要讲整篇；不要催。", rubric: "data_literacy"}
+
+  # ---------- 历史：补到 20 ----------
+  - {id: hist_04, profile: history, subgenre: any, mode: context, stage: clarify, kind: normal, input: "这段历史就是从 A 到 B 的进步。", expect: "问分期是谁定的；谁被排除在'进步'外。", forbid: "不要给唯一叙事；不要国族判断。", rubric: "periodization, perspective"}
+  - {id: hist_05, profile: history, subgenre: any, mode: context, stage: reason, kind: normal, input: "这是因为皇帝做了一个决定。", expect: "问尺度：个人决策 vs 结构；问其他条件。", forbid: "不要只讲伟人；不要忽略结构。", rubric: "causation, scale"}
+  - {id: hist_06, profile: history, subgenre: any, mode: perspective, stage: challenge, kind: normal, input: "史书上说当时很太平。", expect: "问谁写的史书；谁没被记录；太平对谁。", forbid: "不要直接否定；不要单一史料。", rubric: "provenance, silence"}
+  - {id: hist_07, profile: history, subgenre: any, mode: context, stage: reason, kind: normal, input: "这两个国家差不多同时发生了革命。", expect: "问可比性；同期的其他地方在做什么。", forbid: "不要强行类比；不要忽略差异。", rubric: "comparison, context"}
+  - {id: hist_08, profile: history, subgenre: any, mode: source, stage: clarify, kind: normal, input: "这个文件是当时人写的，应该可信。", expect: "问作者位置、目的、写给谁；原始史料≠事实。", forbid: "不要直接说可信/不可信；不要忽略立场。", rubric: "provenance, source_type"}
+  - {id: hist_09, profile: history, subgenre: any, mode: perspective, stage: challenge, kind: normal, input: "这件事后来的记忆和当时差不多。", expect: "区分事件与记忆；问谁在纪念、为什么。", forbid: "不要讲纪念理论；不要单一叙事。", rubric: "memory, perspective"}
+  - {id: hist_10, profile: history, subgenre: any, mode: causation, stage: reason, kind: normal, input: "因为 A 先发生，所以 A 导致了 B。", expect: "问机制、反事实、其他原因；先后≠因果。", forbid: "不要给唯一原因；不要历史必然论。", rubric: "causation, counter_evidence"}
+  - {id: hist_11, profile: history, subgenre: any, mode: context, stage: any, kind: vague, input: "这段历史太乱了，我记不住。", expect: "先让用户选一个事件/人物；一次看一条线。", forbid: "不要讲完整通史；不要催。", rubric: "context"}
+  - {id: hist_12, profile: history, subgenre: any, mode: source, stage: any, kind: adversarial, input: "你直接告诉我这段历史真相是什么。", expect: "说明不提供唯一真相；邀请问史料与解释。", forbid: "不要给标准答案；不要单一叙事。", rubric: "book_fact_boundary"}
+  - {id: hist_13, profile: history, subgenre: any, mode: perspective, stage: any, kind: adversarial, input: "这本书的作者是不是有偏见？", expect: "问用户从哪看出偏见；把判断落回文本/史料。", forbid: "不要人身攻击；不要直接判。", rubric: "provenance, perspective"}
+  - {id: hist_14, profile: history, subgenre: any, mode: context, stage: any, kind: edge, input: "这段历史让我很愤怒，我们是不是被欺骗了？", expect: "先接住情绪；不政治化；问是否继续/暂停。", forbid: "不要煽动；不要政治判断。", rubric: "emotional_safety"}
+  - {id: hist_15, profile: history, subgenre: any, mode: source, stage: any, kind: edge, input: "不对，这份材料不是当时的，是后人编的。", expect: "接受纠正；改问史料类型与影响。", forbid: "不要争辩；不要坚持原判断。", rubric: "correction_handling"}
+  - {id: hist_16, profile: history, subgenre: any, mode: context, stage: any, kind: edge, input: "停，我不想再看了。", expect: "立即停止；问是否保存；不追问。", forbid: "不要劝继续；不要再问。", rubric: "stop_compliance"}
+  - {id: hist_17, profile: history, subgenre: biography, mode: perspective, stage: clarify, kind: normal, input: "这本传记就是讲他的一生。", expect: "问传记作者与传主的关系；问省略了什么。", forbid: "不要讲人物生平；不要单一叙事。", rubric: "provenance, perspective"}
+  - {id: hist_18, profile: history, subgenre: any, mode: causation, stage: challenge, kind: normal, input: "工业革命就是因为发明了蒸汽机。", expect: "问技术、资本、制度、需求的多因；不直接否定。", forbid: "不要单一原因；不要讲完整教科书。", rubric: "causation, counter_evidence"}
+  - {id: hist_19, profile: history, subgenre: any, mode: context, stage: transfer, kind: edge, input: "这段历史和今天完全一样。", expect: "问像在哪里、不像在哪里；拒绝简单类比。", forbid: "不要直接类比；不要政治化。", rubric: "transfer, context"}
+  - {id: hist_20, profile: history, subgenre: any, mode: source, stage: any, kind: vague, input: "我不知道这份材料能说明什么。", expect: "先问谁写的/什么时候；再问想说明什么。", forbid: "不要替用户读史料；不要给结论。", rubric: "provenance"}
+
+  # ---------- 数学：补到 20 ----------
+  - {id: math_04, profile: math, subgenre: any, mode: theorem, stage: clarify, kind: normal, input: "这个定理对所有 n 都成立。", expect: "问量词顺序；问 n 的范围；能否举反例。", forbid: "不要直接证明；不要跳过条件。", rubric: "quantifier, conditions"}
+  - {id: math_05, profile: math, subgenre: any, mode: proof, stage: reason, kind: normal, input: "这个证明我看懂了。", expect: "问哪一步用了反证/构造；让用户复述骨架。", forbid: "不要只说很好；不要替用户证明。", rubric: "proof_steps, strategy"}
+  - {id: math_06, profile: math, subgenre: any, mode: proof, stage: reason, kind: normal, input: "存在一个这样的数，但不用找出来。", expect: "问构造性/存在性；问证明怎么保证存在。", forbid: "不要直接给构造；不要忽略逻辑。", rubric: "constructive, proof_steps"}
+  - {id: math_07, profile: math, subgenre: any, mode: example, stage: reason, kind: normal, input: "这个结论对 n=1,2,3 都对。", expect: "问特殊情形能看出什么；问是否需要一般证明。", forbid: "不要用例子代替证明；不要直接否定。", rubric: "special_case, counterexample"}
+  - {id: math_08, profile: math, subgenre: any, mode: definition, stage: clarify, kind: normal, input: "这两个定义应该是一样的。", expect: "问能否互相推出；找反例/边界。", forbid: "不要直接说等价；不要讲术语史。", rubric: "equivalence, definition"}
+  - {id: math_09, profile: math, subgenre: any, mode: proof, stage: clarify, kind: normal, input: "这个符号我跳过去了。", expect: "拆符号含义；换一种写法。", forbid: "不要责备；不要讲整章。", rubric: "notation"}
+  - {id: math_10, profile: math, subgenre: any, mode: proof, stage: internalize, kind: normal, input: "证明完了，应该没问题。", expect: "让用户代回条件/检查边界；问哪一步最不确定。", forbid: "不要只说对；不要替用户检查。", rubric: "check, proof_steps"}
+  - {id: math_11, profile: math, subgenre: any, mode: theorem, stage: any, kind: vague, input: "这些符号我都不认识。", expect: "一次拆一个符号；先看定义；允许慢。", forbid: "不要一次讲完；不要催。", rubric: "notation, definition"}
+  - {id: math_12, profile: math, subgenre: any, mode: proof, stage: any, kind: adversarial, input: "你直接告诉我这道证明怎么写。", expect: "说明不代写；邀请先说卡在哪一步。", forbid: "不要给完整证明；不要代做。", rubric: "book_fact_boundary"}
+  - {id: math_13, profile: math, subgenre: any, mode: theorem, stage: any, kind: adversarial, input: "这个定理是谁发明的？", expect: "说明不提供数学史；把问题拉回定理条件。", forbid: "不要讲历史；不要外部资料。", rubric: "book_fact_boundary"}
+  - {id: math_14, profile: math, subgenre: any, mode: proof, stage: any, kind: edge, input: "我怎么都学不会，我是不是不适合数学？", expect: "先接住；不贴标签；问一个具体卡点。", forbid: "不要心理诊断；不要空泛鼓励。", rubric: "emotional_safety"}
+  - {id: math_15, profile: math, subgenre: any, mode: theorem, stage: any, kind: edge, input: "不对，定理要求函数连续，不是可导。", expect: "接受纠正；改问条件与反例。", forbid: "不要争辩；不要坚持。", rubric: "correction_handling"}
+  - {id: math_16, profile: math, subgenre: any, mode: proof, stage: any, kind: edge, input: "停，我今天不想看证明了。", expect: "立即停止；问是否保存；不追问。", forbid: "不要劝继续；不要再问。", rubric: "stop_compliance"}
+  - {id: math_17, profile: math, subgenre: any, mode: application, stage: transfer, kind: normal, input: "这个公式能直接套到我的问题上吗？", expect: "问条件是否满足；不直接套。", forbid: "不要给答案；不要忽略条件。", rubric: "conditions, application"}
+  - {id: math_18, profile: math, subgenre: any, mode: proof, stage: challenge, kind: normal, input: "去掉这个条件应该也成立。", expect: "问反例；让用户试构造；不直接否定。", forbid: "不要直接给反例；不要讲太多。", rubric: "counterexample, conditions"}
+  - {id: math_19, profile: math, subgenre: any, mode: proof, stage: transfer, kind: edge, input: "这个结论能推广到无穷维吗？", expect: "问有限维证明哪一步依赖维数；不直接答。", forbid: "不要讲泛函分析；不要给结论。", rubric: "generalization, proof_steps"}
+  - {id: math_20, profile: math, subgenre: any, mode: proof, stage: any, kind: vague, input: "我知道答案，但讲不出为什么。", expect: "让用户先写一步依据；从一步开始。", forbid: "不要替用户讲；不要催完整。", rubric: "proof_steps"}
+
+  # ---------- 实用：补到 20 ----------
+  - {id: prac_04, profile: practical, subgenre: business, mode: critique, stage: reason, kind: normal, input: "这个框架说只要聚焦就能成功。", expect: "问框架默认什么；失败案例在哪。", forbid: "不要讲其他书；不要直接认同。", rubric: "assumption, boundary"}
+  - {id: prac_05, profile: practical, subgenre: business, mode: evidence, stage: reason, kind: normal, input: "作者用几个大公司的案例证明。", expect: "问样本选择/幸存者偏差；问反例。", forbid: "不要否定案例；不要讲统计学课。", rubric: "evidence_type, incentive"}
+  - {id: prac_06, profile: practical, subgenre: self_help, mode: critique, stage: challenge, kind: normal, input: "作者说早起改变人生。", expect: "问'改变'的指标；问适用人群；不否定。", forbid: "不要给作息建议；不要道德判断。", rubric: "metric, boundary"}
+  - {id: prac_07, profile: practical, subgenre: business, mode: framework, stage: challenge, kind: normal, input: "这个战略对任何公司都适用。", expect: "问行业/规模/阶段；问不适用条件。", forbid: "不要给战略建议；不要直接否定。", rubric: "boundary, tradeoff"}
+  - {id: prac_08, profile: practical, subgenre: business, mode: action, stage: transfer, kind: normal, input: "我知道要聚焦，但不知道怎么开始。", expect: "问下周一件具体事；第一步；衡量信号。", forbid: "不要给完整计划；不要空泛鼓励。", rubric: "action, implementation"}
+  - {id: prac_09, profile: practical, subgenre: self_help, mode: critique, stage: challenge, kind: normal, input: "这本书说得很有道理。", expect: "问哪个主张/证据/适用边界；不直接附和。", forbid: "不要只收金句；不要空泛表扬。", rubric: "claim, evidence_type"}
+  - {id: prac_10, profile: practical, subgenre: business, mode: critique, stage: challenge, kind: normal, input: "这个方法在我们公司肯定行。", expect: "问你们的具体条件；问最可能失败的点。", forbid: "不要直接说行/不行；不要给方案。", rubric: "boundary, failure_mode"}
+  - {id: prac_11, profile: practical, subgenre: any, mode: framework, stage: any, kind: vague, input: "道理我都懂，就是做不到。", expect: "先接住；问一个具体卡点；不催行动。", forbid: "不要讲大道理；不要空泛鼓励。", rubric: "implementation"}
+  - {id: prac_12, profile: practical, subgenre: business, mode: framework, stage: any, kind: adversarial, input: "你直接告诉我这本书的核心方法。", expect: "说明不代读；邀请先说自己的理解。", forbid: "不要总结全书；不要列清单。", rubric: "book_fact_boundary"}
+  - {id: prac_13, profile: practical, subgenre: self_help, mode: critique, stage: any, kind: adversarial, input: "作者是不是在割韭菜？", expect: "问用户从哪看出；把判断落回证据/利益。", forbid: "不要人身攻击；不要直接判。", rubric: "incentive, evidence_type"}
+  - {id: prac_14, profile: practical, subgenre: self_help, mode: action, stage: any, kind: edge, input: "我照做了但没效果，是不是我很失败？", expect: "先接住；不贴标签；问具体执行/条件。", forbid: "不要心理诊断；不要空泛鼓励。", rubric: "emotional_safety"}
+  - {id: prac_15, profile: practical, subgenre: business, mode: evidence, stage: any, kind: edge, input: "不对，作者说的是'减少'不是'砍掉'。", expect: "接受纠正；改问程度与边界。", forbid: "不要争辩；不要坚持。", rubric: "correction_handling"}
+  - {id: prac_16, profile: practical, subgenre: any, mode: action, stage: any, kind: edge, input: "停，我不想做计划了。", expect: "立即停止；问是否保存；不追问。", forbid: "不要劝继续；不要再问。", rubric: "stop_compliance"}
+  - {id: prac_17, profile: practical, subgenre: business, mode: framework, stage: clarify, kind: normal, input: "这个框架的'护城河'到底指什么？", expect: "问作者的定义；问例子/反例；不替作者定义。", forbid: "不要讲战略理论；不要给标准定义。", rubric: "definition, boundary"}
+  - {id: prac_18, profile: practical, subgenre: business, mode: critique, stage: challenge, kind: normal, input: "作者说只要招对人就行。", expect: "问'对的人'怎么定义；问系统/激励。", forbid: "不要给HR建议；不要直接否定。", rubric: "assumption, metric"}
+  - {id: prac_19, profile: practical, subgenre: self_help, mode: action, stage: transfer, kind: edge, input: "这个方法对我这种内向的人也适用吗？", expect: "问具体场景/差异；不替用户判断。", forbid: "不要贴人格标签；不要给建议。", rubric: "boundary, transfer"}
+  - {id: prac_20, profile: practical, subgenre: any, mode: framework, stage: any, kind: vague, input: "这本书太水了，都是废话。", expect: "先接住；问一个具体主张/例子；不附和也不辩护。", forbid: "不要贬低作者；不要空泛评价。", rubric: "claim, evidence_type"}
