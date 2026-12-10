@@ -4,8 +4,8 @@ import Foundation
 // Domain engine surface — implemented by the backend agent.
 //
 // Every type here is part of the frozen v0.1 contract: keep the public
-// signatures. Replace the `STUB` bodies with the real behaviour described in
-// docs/04-METHODOLOGY.md §4 and docs/01-PRD.md §4.6.
+// signatures. Behaviour follows docs/04-METHODOLOGY.md §4 and
+// docs/01-PRD.md §4.6, and SPEC-v0.1.md §3.
 // =============================================================================
 
 // MARK: - Stage machine
@@ -22,12 +22,17 @@ public struct StageMachine: Sendable {
     /// - any stage → internalize (the reader asked to wrap up).
     /// Nothing else, so the coach cannot ping-pong between 挑战 and 复述.
     public func canTransition(from current: ReadingStage, to proposed: ReadingStage) -> Bool {
-        false // STUB
+        if current == proposed { return true }
+        // 内化是终点：允许任何阶段收束到它，但它不再回到任何阶段。
+        if current == .internalize { return false }
+        if proposed == .internalize { return true }
+        let delta = proposed.order - current.order
+        return delta == 1 || delta == 2 || delta == -1
     }
 
     /// The stage to keep or adopt after validating a model suggestion.
     public func resolve(current: ReadingStage, proposed: ReadingStage) -> ReadingStage {
-        current // STUB
+        canTransition(from: current, to: proposed) ? proposed : current
     }
 }
 
@@ -54,12 +59,93 @@ public struct Guardrails: Sendable {
         candidates: [CoachMove],
         stageMachine: StageMachine = StageMachine()
     ) -> GuardrailReport {
-        GuardrailReport() // STUB
+        var violations: [GuardrailViolation] = []
+        var details: [String] = []
+
+        func add(_ violation: GuardrailViolation, _ detail: String) {
+            guard !violations.contains(violation) else { return }
+            violations.append(violation)
+            details.append(detail)
+        }
+
+        let checksQuestion = !output.stop
+        if checksQuestion {
+            if Self.trimmed(output.question).isEmpty {
+                add(.emptyQuestion, "追问为空。")
+            }
+            if Self.asksMultipleQuestions(output.question) {
+                add(.multipleQuestions, "追问里同时出现了不止一个问题。")
+            }
+            if Self.containsBannedPhrase(output.question) || Self.containsBannedPhrase(output.acknowledgment) {
+                add(.bannedPhrase, "出现了书籍元信息或越界措辞（如作者认为/这一章/原文/页码）。")
+            }
+        }
+
+        if output.profile != context.profile.genre {
+            add(.profileMismatch, "输出 profile 与当前阅读类型不一致。")
+        }
+        if !stageMachine.canTransition(from: context.stage, to: output.stage) {
+            add(
+                .illegalStageTransition,
+                "阶段从 \(context.stage.rawValue) 跳到 \(output.stage.rawValue) 不合法。"
+            )
+        }
+        if !candidates.contains(where: { $0.id == output.moveID }) {
+            add(.moveNotInCandidates, "招式 \(output.moveID) 不在候选里。")
+        }
+
+        if checksQuestion {
+            if Self.trimmed(output.acknowledgment).isEmpty {
+                add(.missingAcknowledgment, "缺少对用户上一句的回应。")
+            }
+            if output.question.count > 120 {
+                add(.questionTooLong, "追问超过 120 个字符。")
+            }
+        }
+
+        return GuardrailReport(violations: violations, details: details)
     }
 
     /// True when the question asks for exactly one cognitive task.
     public func isSingleQuestion(_ text: String) -> Bool {
-        true // STUB
+        let trimmed = Self.trimmed(text)
+        return !trimmed.isEmpty && !Self.asksMultipleQuestions(trimmed)
+    }
+
+    // MARK: - Heuristics
+
+    private static let coordinators = ["并且", "同时", "以及", "另外", "还有", "and", "or"]
+    private static let interrogatives = ["什么", "为什么", "怎么", "如何", "哪", "是否", "多少", "吗"]
+    private static let bannedPhrases = [
+        "作者认为", "作者想表达", "这一章", "这一节", "原文",
+        "你已经理解了", "你已经正确理解",
+    ]
+
+    private static func trimmed(_ text: String) -> String {
+        text.trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
+    private static func asksMultipleQuestions(_ text: String) -> Bool {
+        let marks = text.reduce(into: 0) { count, character in
+            if character == "?" || character == "？" { count += 1 }
+        }
+        if marks > 1 { return true }
+
+        let lowered = text.lowercased()
+        let hasCoordinator = coordinators.contains { lowered.contains($0) }
+        guard hasCoordinator else { return false }
+        let interrogativeCount = interrogatives.filter { lowered.contains($0) }.count
+        return interrogativeCount >= 2
+    }
+
+    private static func containsBannedPhrase(_ text: String) -> Bool {
+        let lowered = text.lowercased()
+        if bannedPhrases.contains(where: { lowered.contains($0) }) { return true }
+        // NSRegularExpression keeps \d limited to decimal digits; String.range(of:)
+        // would also match chinese numerals (第XII页 is not a page reference).
+        guard let regex = try? NSRegularExpression(pattern: #"第\s*[0-9]+\s*页"#) else { return false }
+        let fullRange = NSRange(lowered.startIndex..<lowered.endIndex, in: lowered)
+        return regex.firstMatch(in: lowered, range: fullRange) != nil
     }
 }
 
@@ -86,7 +172,30 @@ public struct ContextBuilder: Sendable {
         cards: [CardSnapshot],
         notes: [CoachNoteSnapshot]
     ) -> CoachContext {
-        CoachContext(profile: profile, stage: stage) // STUB
+        let trimmedGoal: String? = {
+            guard let goal else { return nil }
+            let firstLine = goal.split(
+                separator: "\n",
+                maxSplits: 1,
+                omittingEmptySubsequences: false
+            ).first.map(String.init) ?? ""
+            let trimmed = firstLine.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !trimmed.isEmpty else { return nil }
+            return String(trimmed.prefix(120))
+        }()
+
+        let recentTurns = Array(turns.suffix(max(0, limits.recentTurns)))
+        let authorizedCards = Array(cards.prefix(max(0, limits.authorizedCards)))
+        let coachNotes = Array(notes.filter(\.enabled).prefix(max(0, limits.coachNotes)))
+
+        return CoachContext(
+            goal: trimmedGoal,
+            profile: profile,
+            stage: stage,
+            recentTurns: recentTurns,
+            authorizedCards: authorizedCards,
+            coachNotes: coachNotes
+        )
     }
 }
 
@@ -104,7 +213,79 @@ public struct PromptAssembler: Sendable {
     /// Sections, in order: [System] [Profile] [Methodology] [Context] [Task]
     /// [Guard]. Uses 3–5 candidates (never more). Contains no book metadata.
     public func render(context: CoachContext, candidates: [CoachMove]) -> PromptBundle {
-        PromptBundle(text: "", sha256: "", version: version) // STUB
+        let profile = context.profile
+        let guidance = CoachPromptContent.guidance(for: profile.genre)
+        var lines: [String] = []
+
+        lines.append("[System]")
+        lines.append(CoachPromptContent.systemBody)
+        lines.append("")
+
+        lines.append("[Profile]")
+        lines.append("genre: \(profile.genre.rawValue)")
+        if let subgenre = profile.subgenre {
+            lines.append("subgenre: \(subgenre)")
+        }
+        if let mode = profile.mode {
+            lines.append("mode: \(mode.rawValue)")
+        }
+        if let secondary = profile.secondaryLens {
+            lines.append("secondaryLens: \(secondary.rawValue)")
+        }
+        lines.append("证据标准：\(guidance.evidence)")
+        lines.append("禁止：\(guidance.forbidden)")
+        lines.append("核心问题：\(guidance.core)")
+        lines.append("")
+
+        lines.append("[Methodology]")
+        lines.append("当前阶段：\(context.stage.rawValue)")
+        lines.append("允许的招式（只选一个）：")
+        for move in candidates.prefix(5) {
+            lines.append("- \(move.id): \(move.move)")
+        }
+        lines.append("")
+
+        lines.append("[Context]")
+        if let goal = context.goal {
+            lines.append("本次目标：\(goal)")
+        }
+        if !context.recentTurns.isEmpty {
+            lines.append("最近轮次：")
+            for turn in context.recentTurns {
+                let prefix = turn.role == .user ? "用户：" : "陪读："
+                lines.append("\(prefix)\(turn.content)")
+            }
+        }
+        if !context.authorizedCards.isEmpty {
+            lines.append("授权旧卡：")
+            for card in context.authorizedCards.prefix(3) {
+                lines.append("- \(card.title)｜\(card.judgment)")
+            }
+        }
+        if !context.coachNotes.isEmpty {
+            lines.append("陪读偏好：")
+            for note in context.coachNotes.prefix(3) {
+                lines.append("- \(note.text)")
+            }
+        }
+        lines.append("")
+
+        lines.append("[Task]")
+        lines.append("从允许的招式里选定一个，只输出 JSON，不要解释：")
+        lines.append(
+            "{\"profile\": \"<genre>\", \"stage\": \"<stage>\", \"move_id\": \"<候选 id>\", "
+                + "\"acknowledgment\": \"<一句话接住用户上一句>\", "
+                + "\"question\": \"<一个问题，不超过 120 字>\", \"stop\": false}"
+        )
+        lines.append("")
+
+        lines.append("[Guard]")
+        for rule in CoachPromptContent.guardRules {
+            lines.append("- \(rule)")
+        }
+
+        let text = lines.joined(separator: "\n")
+        return PromptBundle(text: text, sha256: Hashing.sha256Hex(text), version: version)
     }
 }
 
@@ -138,7 +319,106 @@ public struct CoachService: CoachResponding {
     }
 
     public func respond(context: CoachContext, candidates: [CoachMove]) async throws -> CoachTurnResult {
-        throw CoreError.notImplemented("CoachService.respond") // STUB
+        guard !candidates.isEmpty else {
+            throw CoreError.invalidContext("no candidates")
+        }
+        let bundle = assembler.render(context: context, candidates: candidates)
+        let candidateMoveIDs = Array(candidates.prefix(5)).map(\.id)
+
+        switch try await attempt(prompt: bundle.text, context: context, candidates: candidates) {
+        case .success(let output):
+            return CoachTurnResult(
+                output: output,
+                promptVersion: bundle.version,
+                candidateMoveIDs: candidateMoveIDs
+            )
+        case .failure(let reasons):
+            let correction = bundle.text
+                + "\n[Correction]\n上一次输出不对：\(reasons.joined(separator: "；"))。只输出合法 JSON。"
+            switch try await attempt(prompt: correction, context: context, candidates: candidates) {
+            case .success(let output):
+                return CoachTurnResult(
+                    output: output,
+                    promptVersion: bundle.version,
+                    candidateMoveIDs: candidateMoveIDs,
+                    regenerated: true
+                )
+            case .failure:
+                let safe = CoachOutput(
+                    profile: context.profile.genre,
+                    stage: context.stage,
+                    moveID: "uni_example",
+                    acknowledgment: "我听到你说的了。",
+                    question: "你能举一个具体的例子吗？",
+                    stop: false
+                )
+                return CoachTurnResult(
+                    output: safe,
+                    promptVersion: bundle.version,
+                    candidateMoveIDs: candidateMoveIDs,
+                    regenerated: true,
+                    usedSafeFallback: true
+                )
+            }
+        }
+    }
+
+    private enum Attempt {
+        case success(CoachOutput)
+        case failure([String])
+    }
+
+    private func attempt(
+        prompt: String,
+        context: CoachContext,
+        candidates: [CoachMove]
+    ) async throws -> Attempt {
+        let request = ChatRequest(
+            model: model,
+            messages: [ChatMessage(role: .system, content: prompt)],
+            maxTokens: 300,
+            jsonMode: true
+        )
+
+        var buffer = ""
+        for try await event in llm.stream(request) {
+            if case .delta(let delta) = event {
+                buffer += delta
+            }
+        }
+
+        guard let json = Self.extractJSONObject(from: buffer) else {
+            return .failure(["返回内容里没有 JSON 对象"])
+        }
+        let output: CoachOutput
+        do {
+            output = try JSONDecoder().decode(CoachOutput.self, from: Data(json.utf8))
+        } catch {
+            return .failure(["JSON 解析失败：\(error.localizedDescription)"])
+        }
+
+        let report = guardrails.inspect(
+            output,
+            context: context,
+            candidates: candidates,
+            stageMachine: stageMachine
+        )
+        return report.isClean ? .success(output) : .failure(report.details)
+    }
+
+    /// Drops markdown fence lines, then slices from the first `{` to the last `}`.
+    private static func extractJSONObject(from text: String) -> String? {
+        let unfenced = text
+            .components(separatedBy: .newlines)
+            .filter { !$0.trimmingCharacters(in: .whitespaces).hasPrefix("```") }
+            .joined(separator: "\n")
+        guard let start = unfenced.firstIndex(of: "{"),
+              let end = unfenced.lastIndex(of: "}"),
+              start < end
+        else {
+            return nil
+        }
+        return String(unfenced[start...end])
     }
 }
 
@@ -160,17 +440,53 @@ public struct CoachMoveLibrary: Sendable {
         stage: ReadingStage,
         limit: Int = 5
     ) -> [CoachMove] {
-        [] // STUB
+        let filtered = moves.filter { move in
+            guard move.stage == stage.rawValue else { return false }
+            guard Self.genreMatches(move.genre, profile.genre) else { return false }
+            if let subgenre = profile.subgenre {
+                if let moveSubgenre = move.subgenre,
+                   moveSubgenre != "any",
+                   moveSubgenre != subgenre {
+                    return false
+                }
+            }
+            if let mode = profile.mode {
+                if let moveMode = move.mode,
+                   moveMode != "any",
+                   moveMode != mode.rawValue {
+                    return false
+                }
+            }
+            return true
+        }
+
+        let ordered = filtered.sorted { lhs, rhs in
+            let leftOrder = ReadingStage(rawValue: lhs.stage)?.order ?? Int.max
+            let rightOrder = ReadingStage(rawValue: rhs.stage)?.order ?? Int.max
+            if leftOrder != rightOrder { return leftOrder < rightOrder }
+            return lhs.id < rhs.id
+        }
+        guard limit > 0 else { return [] }
+        return Array(ordered.prefix(limit))
     }
 
     /// Number of moves for a genre, used by content tests.
     public func count(for genre: GenreProfile) -> Int {
-        0 // STUB
+        moves.filter { Self.genreMatches($0.genre, genre) }.count
     }
 
     /// Decodes the embedded coach-v1 bank (110 moves).
     public static func builtIn() -> CoachMoveLibrary {
-        CoachMoveLibrary(moves: []) // STUB
+        guard let data = CoachMoveAssets.json.data(using: .utf8),
+              let decoded = try? JSONDecoder().decode([CoachMove].self, from: data)
+        else {
+            return CoachMoveLibrary(moves: [])
+        }
+        return CoachMoveLibrary(moves: decoded)
+    }
+
+    private static func genreMatches(_ moveGenre: String, _ genre: GenreProfile) -> Bool {
+        moveGenre == "any" || moveGenre == genre.rawValue
     }
 }
 
@@ -186,13 +502,65 @@ public struct CardDraftValidator: Sendable {
     /// - the five accepted field keys are returned in canonical order;
     /// - text is never rewritten.
     public func validate(draft: CardDraftPayload, sessionTurns: [TurnSnapshot]) -> CardDraftValidation {
-        CardDraftValidation(accepted: [], dropped: [], reasons: []) // STUB
+        let userTurnIDs = Set(sessionTurns.filter { $0.role == .user }.map(\.id))
+        var accepted: [CardDraftField] = []
+        var dropped: [CardDraftField] = []
+        var reasons: [String] = []
+        var acceptedKeys: Set<CardFieldKey> = []
+
+        for field in draft.fields {
+            guard !field.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
+                dropped.append(field)
+                reasons.append("empty:\(field.key.rawValue)")
+                continue
+            }
+            guard !field.sourceTurnIDs.isEmpty else {
+                dropped.append(field)
+                reasons.append("no_source:\(field.key.rawValue)")
+                continue
+            }
+            guard field.sourceTurnIDs.allSatisfy({ userTurnIDs.contains($0) }) else {
+                dropped.append(field)
+                reasons.append("invalid_source:\(field.key.rawValue)")
+                continue
+            }
+            guard !acceptedKeys.contains(field.key) else {
+                dropped.append(field)
+                reasons.append("duplicate:\(field.key.rawValue)")
+                continue
+            }
+            acceptedKeys.insert(field.key)
+            accepted.append(field)
+        }
+
+        let canonicalOrder = Dictionary(
+            uniqueKeysWithValues: CardFieldKey.allCases.enumerated().map { ($1, $0) }
+        )
+        accepted.sort { left, right in
+            (canonicalOrder[left.key] ?? 0) < (canonicalOrder[right.key] ?? 0)
+        }
+
+        return CardDraftValidation(accepted: accepted, dropped: dropped, reasons: reasons)
     }
 
     /// SHA-256 of the canonical JSON of the five fields, used for CardVersion
     /// content hashing and conflict detection.
     public func contentHash(of card: CardSnapshot) -> String {
-        "" // STUB
+        let encoder = JSONEncoder()
+        func encode(_ value: String) -> String {
+            guard let data = try? encoder.encode(value),
+                  let json = String(data: data, encoding: .utf8)
+            else {
+                return "\"\""
+            }
+            return json
+        }
+        let canonical = "{\"expression\":\(encode(card.expression)),"
+            + "\"judgment\":\(encode(card.judgment)),"
+            + "\"evidence\":\(encode(card.evidence)),"
+            + "\"openQuestion\":\(encode(card.openQuestion)),"
+            + "\"transfer\":\(encode(card.transfer))}"
+        return Hashing.sha256Hex(canonical)
     }
 }
 
@@ -204,7 +572,52 @@ public struct SearchRanker: Sendable {
     public init() {}
 
     public func rank(_ books: [BookSnapshot], query: String, limit: Int = 20) -> [BookSnapshot] {
-        [] // STUB
+        guard limit > 0 else { return [] }
+        let normalizedQuery = Self.normalize(query)
+
+        if normalizedQuery.isEmpty {
+            let hot = books.sorted { lhs, rhs in
+                if lhs.hotScore != rhs.hotScore { return lhs.hotScore > rhs.hotScore }
+                if lhs.title != rhs.title { return lhs.title < rhs.title }
+                return lhs.id.uuidString < rhs.id.uuidString
+            }
+            return Array(hot.prefix(limit))
+        }
+
+        let matches: [(book: BookSnapshot, tier: Int)] = books.compactMap { book in
+            guard let tier = Self.tier(of: book, query: normalizedQuery) else { return nil }
+            return (book, tier)
+        }
+
+        let ordered = matches.sorted { lhs, rhs in
+            if lhs.tier != rhs.tier { return lhs.tier < rhs.tier }
+            if lhs.book.hotScore != rhs.book.hotScore { return lhs.book.hotScore > rhs.book.hotScore }
+            if lhs.book.title != rhs.book.title { return lhs.book.title < rhs.book.title }
+            return lhs.book.id.uuidString < rhs.book.id.uuidString
+        }
+        return Array(ordered.prefix(limit).map(\.book))
+    }
+
+    /// 0 exact title · 1 title prefix · 2 pinyin prefix · 3 initials prefix ·
+    /// 4 title contains; nil when nothing matches.
+    private static func tier(of book: BookSnapshot, query: String) -> Int? {
+        let title = normalize(book.title)
+        if title == query { return 0 }
+        if title.hasPrefix(query) { return 1 }
+        if let pinyin = book.pinyin.map(normalize), pinyin.hasPrefix(query) { return 2 }
+        if let initials = book.pinyinInitials.map(normalize), initials.hasPrefix(query) { return 3 }
+        if title.contains(query) { return 4 }
+        return nil
+    }
+
+    private static let stripped: Set<Character> = Set(
+        "，。、·：:；;！!？?（）()【】[]《》<>\"'“”‘’".map { $0 }
+    )
+
+    private static func normalize(_ text: String) -> String {
+        String(text.lowercased().filter { character in
+            !character.isWhitespace && !stripped.contains(character)
+        })
     }
 }
 
@@ -214,6 +627,12 @@ public enum LLMHTTPErrorMapper {
     /// 401 → unauthorized; 402 → insufficientBalance; 429 → rateLimited;
     /// 5xx → server; other codes → nil.
     public static func map(statusCode: Int) -> LLMError? {
-        nil // STUB
+        switch statusCode {
+        case 401: .unauthorized
+        case 402: .insufficientBalance
+        case 429: .rateLimited
+        case 500...599: .server(status: statusCode)
+        default: nil
+        }
     }
 }
