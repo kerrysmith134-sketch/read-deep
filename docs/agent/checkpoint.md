@@ -47,3 +47,18 @@
   2. Keychain 写路径在本机测试进程被沙箱拒绝（EPERM/-34018），仅读语义被测；模拟器内未自动化验证；
   3. catalog 的中文 subgenre 与题库英文 subgenre 标签不一致，当前按 nil 跳过（候选变少）；
   4. CloudKit 同步、语音、周复盘仍未做。
+
+## 2026-12-10 21:30 — v0.3 合并（SQLite 运行时 + subgenre 映射 + Keychain 实测）
+
+- 合并 `backend`（`ThoughtCard.bookID` 读取/过滤/版本继承，String 列存 UUID，零 schema 变更）、
+  `tests`（30 条 bookID 持久化测试）、`frontend`（`AppStore` + `ReadDeepStore` SQLite 建库/幂等播种/
+  全读写改协议；`GenreTagMap` 中文→题库标签；`-keychainProbe`）。
+- 证据：`swift test` **306 + 174 = 480 全绿**；`build` SUCCEEDED；
+  模拟器数据容器实读 `Book 4 / Shelf 4 / Session 1 / Turn 7 / Card 3 / Version 2`，shelf =
+  reading×2 + finished + wantToRead；重启后数据仍在（`build/screens/v03-shelf-restart.png`）；
+  签名构建 `-keychainProbe` → `{"ok":true,"error":null}`（未签名构建为 `-34018`，符合预期）。
+- 已知缺口：
+  1. `ShelfRepository` 无 `progressChapter` setter → 章节进度重启回第 1 章（App 内存 overlay）；
+  2. `SessionRepository` 无 goal 更新入口 → 会话中途目标不落库；
+  3. `editCard` 不拦截换书（卡片可被改到另一本书）；
+  4. 会话无删除入口；CloudKit/语音/周复盘仍未做。
