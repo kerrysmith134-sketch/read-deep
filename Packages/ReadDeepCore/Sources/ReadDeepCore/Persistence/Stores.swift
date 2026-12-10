@@ -225,17 +225,23 @@ public actor ReadDeepStore: ShelfRepository, SessionRepository, CardRepository, 
 
     // MARK: CardRepository
 
-    /// `bookID` cannot be honoured yet: `CardSnapshot` carries no book id and
-    /// `saveDraft` does not receive one, so filtering here would silently hide
-    /// every confirmed card. Both the in-memory and Core Data stores return all
-    /// confirmed cards for v0.1.
+    /// `nil` returns every confirmed, undeleted card; a book id narrows the same
+    /// fetch to that book. Ordering stays newest-first in both cases. Rows that
+    /// predate the book association carry no `bookID` and are therefore only
+    /// reachable through `nil`.
     public func cards(bookID: UUID?) async throws -> [CardSnapshot] {
         try withContext { context in
+            var format = "status == %@ AND deletedAt == nil"
+            var arguments: [Any] = [Self.confirmedStatus]
+            if let bookID {
+                format += " AND bookID == %@"
+                arguments.append(bookID.uuidString)
+            }
             let cards: [ReadDeepThoughtCard] = try fetch(
                 ReadDeepThoughtCard.self,
                 entity: "ThoughtCard",
                 context: context,
-                predicate: NSPredicate(format: "status == %@ AND deletedAt == nil", Self.confirmedStatus),
+                predicate: NSPredicate(format: format, argumentArray: arguments),
                 sort: [NSSortDescriptor(key: "createdAt", ascending: false)]
             )
             return cards.map(\.snapshot)
@@ -315,6 +321,9 @@ public actor ReadDeepStore: ShelfRepository, SessionRepository, CardRepository, 
             var updated = content
             updated.id = cardID
             updated.version = nextVersion
+            if updated.bookID == nil {
+                updated.bookID = card.bookID.flatMap(UUID.init(uuidString:))
+            }
             card.apply(updated)
 
             let entity = try insert(ReadDeepCardVersion.self, entity: "CardVersion", context: context)
@@ -652,11 +661,14 @@ public actor InMemoryCardRepository: CardRepository {
 
     public init() {}
 
+    /// Mirrors `ReadDeepStore.cards(bookID:)`: `nil` is every confirmed card, a
+    /// book id narrows to that book, and both keep newest-first order.
     public func cards(bookID: UUID?) async throws -> [CardSnapshot] {
         confirmedOrder
             .reversed()
             .compactMap { confirmedByID[$0] }
             .filter { !deletedCardIDs.contains($0.id) }
+            .filter { bookID == nil || $0.bookID == bookID }
     }
 
     public func drafts() async throws -> [CardSnapshot] {
@@ -666,10 +678,15 @@ public actor InMemoryCardRepository: CardRepository {
     }
 
     public func saveDraft(_ card: CardSnapshot, sourceTurnIDs: [UUID]) async throws {
+        var draft = card
+        if draft.bookID == nil {
+            // Same rule as the Core Data `apply`: a rewrite without a book keeps it.
+            draft.bookID = draftsByID[card.id]?.card.bookID
+        }
         if draftsByID[card.id] == nil {
             draftOrder.append(card.id)
         }
-        draftsByID[card.id] = Draft(card: card, sourceTurnIDs: sourceTurnIDs)
+        draftsByID[card.id] = Draft(card: draft, sourceTurnIDs: sourceTurnIDs)
     }
 
     public func confirmDraft(cardID: UUID) async throws -> CardSnapshot {
@@ -705,6 +722,9 @@ public actor InMemoryCardRepository: CardRepository {
         var updated = content
         updated.id = cardID
         updated.version = (parent?.snapshot.version ?? existing.version) + 1
+        if updated.bookID == nil {
+            updated.bookID = existing.bookID
+        }
         confirmedByID[cardID] = updated
 
         let version = CardVersionSnapshot(
