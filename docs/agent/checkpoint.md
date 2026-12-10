@@ -85,3 +85,17 @@
 - 证据：build SUCCEEDED；截图 `build/screens/v04-voice-listening.png`、`v04-voice-review.png`；
   `grep` 确认 `sendTurn` 仅由输入框 `send()` 调用（其余为演示播种）。
 - 未验证：真机麦克风/权限弹窗与端上模型下载；在线识别真实链路（需 provider Key）；语音播报未做。
+
+## 2026-12-10 21:55 — v0.4.1 CloudKit 就绪（未启用，等账号）
+
+- **模型审计可执行化**：`CloudKitReadiness.audit` 覆盖 CloudKit 四条硬规则。首次运行实测有
+  **26 个 non-optional 且无默认值的属性**（Book/Turn/Card/Version/Review/Note 的 id/createdAt/text…），
+  直接上 CloudKit 会失败；已给 string/date 加默认值，审计归零，并由测试守住。
+- **同步状态**：`SyncStatus` + `SyncStatusProviding`；App 的 `CloudKitSyncProbe` 由 Info.plist
+  `ReadDeepCloudKitEnabled` 开关控制。**发现并修掉一个崩溃**：无 iCloud entitlement 时
+  `CKContainer.default()` 抛 ObjC 异常（Swift 接不住），会直接闪退；开关关闭时完全不碰 CloudKit。
+- 设置页新增「iCloud 同步」行；`ios/ReadDeep.entitlements` 模板 + `docs/cloudkit-dual-device.md`
+  写清启用步骤与 7 项双机验收。
+- 测试：**391 + 227 = 618 全绿**；build 成功；App 启动无崩溃。
+- 仍缺（需 Apple Developer 团队）：容器/团队配置、`ReadDeepStore` 的 CloudKit 容器模式、
+  Production schema 部署、真机双机同步/冲突/删除验收。
