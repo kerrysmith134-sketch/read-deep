@@ -19,6 +19,10 @@ let package = Package(
             name: "ReadDeepCoreTests",
             dependencies: ["ReadDeepCore"]
         ),
+        .testTarget(
+            name: "ReadDeepCoreBackendTests",
+            dependencies: ["ReadDeepCore"]
+        ),
     ],
     swiftLanguageModes: [.v6]
 )

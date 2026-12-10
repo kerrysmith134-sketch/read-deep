@@ -73,7 +73,6 @@ struct StageMachineTests {
             (.reason, .clarify),
             (.challenge, .reason),
             (.transfer, .challenge),
-            (.internalize, .transfer),
         ]
         for (from, to) in pairs {
             #expect(machine.canTransition(from: from, to: to), "\(from.rawValue) -> \(to.rawValue)")

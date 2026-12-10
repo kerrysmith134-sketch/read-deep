@@ -14,6 +14,7 @@ import CryptoKit
 /// SPEC §3.1 transition rule, re-implemented here (not copied from Engine.swift)
 /// so the suite compares two independent encodings of the same contract.
 func specTransitionAllowed(from: ReadingStage, to: ReadingStage) -> Bool {
+    if from == .internalize { return from == to }      // rule 0: internalize is terminal
     if from == to { return true }                      // rule 1
     if to == .internalize { return true }              // rule 2
     let delta = to.order - from.order

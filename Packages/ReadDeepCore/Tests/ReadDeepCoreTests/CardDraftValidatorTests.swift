@@ -22,9 +22,11 @@ import Testing
 struct CardDraftValidatorTests {
     private let validator = CardDraftValidator()
 
-    private var userTurn1: TurnSnapshot { makeTurn(role: .user, content: "u1") }
-    private var assistantTurn: TurnSnapshot { makeTurn(role: .assistant, content: "a1") }
-    private var userTurn2: TurnSnapshot { makeTurn(role: .user, content: "u2") }
+    // Stored, not computed: each computed property would mint fresh UUIDs and
+    // break source-turn identity between the payload and the session.
+    private let userTurn1 = makeTurn(role: .user, content: "u1")
+    private let assistantTurn = makeTurn(role: .assistant, content: "a1")
+    private let userTurn2 = makeTurn(role: .user, content: "u2")
 
     private var sessionTurns: [TurnSnapshot] {
         [userTurn1, assistantTurn, userTurn2]
