@@ -869,6 +869,8 @@ public protocol ShelfRepository: Sendable {
     func add(_ book: BookSnapshot) async throws -> ShelfEntrySnapshot
     func setStatus(entryID: UUID, status: ShelfStatus) async throws
     func remove(entryID: UUID) async throws
+    /// Persists the chapter the reader is on. Negative values clamp to 0.
+    func setProgress(entryID: UUID, chapter: Int) async throws
 }
 
 public protocol SessionRepository: Sendable {
@@ -878,6 +880,8 @@ public protocol SessionRepository: Sendable {
     func turns(in sessionID: UUID) async throws -> [TurnSnapshot]
     func advanceStage(_ stage: ReadingStage, for sessionID: UUID) async throws
     func finish(sessionID: UUID) async throws
+    /// Updates the one-line goal; nil or blank clears it.
+    func setGoal(_ goal: String?, for sessionID: UUID) async throws
 }
 
 public protocol CardRepository: Sendable {

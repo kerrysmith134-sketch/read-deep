@@ -114,6 +114,22 @@ public actor ReadDeepStore: ShelfRepository, SessionRepository, CardRepository, 
         }
     }
 
+    public func setProgress(entryID: UUID, chapter: Int) async throws {
+        try withContext { context in
+            let matches: [ReadDeepShelfEntry] = try fetch(
+                ReadDeepShelfEntry.self,
+                entity: "ShelfEntry",
+                context: context,
+                predicate: NSPredicate(format: "id == %@", entryID.uuidString)
+            )
+            guard let entry = matches.first else {
+                throw ShelfError.entryNotFound(entryID)
+            }
+            entry.progressChapter = Int32(max(0, chapter))
+            try save(context)
+        }
+    }
+
     public func remove(entryID: UUID) async throws {
         try withContext { context -> Void in
             let matches: [ReadDeepShelfEntry] = try fetch(
@@ -223,6 +239,15 @@ public actor ReadDeepStore: ShelfRepository, SessionRepository, CardRepository, 
         }
     }
 
+    public func setGoal(_ goal: String?, for sessionID: UUID) async throws {
+        try withContext { context in
+            guard let session = try findSession(id: sessionID, context: context) else { return }
+            let trimmed = goal?.trimmingCharacters(in: .whitespacesAndNewlines)
+            session.goal = (trimmed?.isEmpty ?? true) ? nil : trimmed
+            try save(context)
+        }
+    }
+
     // MARK: CardRepository
 
     /// `nil` returns every confirmed, undeleted card; a book id narrows the same
@@ -318,11 +343,15 @@ public actor ReadDeepStore: ShelfRepository, SessionRepository, CardRepository, 
             let parent = versions.last
             let nextVersion = (parent?.snapshot.snapshot.version ?? Int(card.version)) + 1
 
+            let existingBookID = card.bookID.flatMap(UUID.init(uuidString:))
+            if let requestedBook = content.bookID, requestedBook != existingBookID {
+                throw CoreError.invalidContext("a card cannot move to another book")
+            }
             var updated = content
             updated.id = cardID
             updated.version = nextVersion
             if updated.bookID == nil {
-                updated.bookID = card.bookID.flatMap(UUID.init(uuidString:))
+                updated.bookID = existingBookID
             }
             card.apply(updated)
 
@@ -587,6 +616,13 @@ public actor InMemoryShelfRepository: ShelfRepository {
         storedEntries[index].status = status
     }
 
+    public func setProgress(entryID: UUID, chapter: Int) async throws {
+        guard let index = storedEntries.firstIndex(where: { $0.id == entryID }) else {
+            throw ShelfError.entryNotFound(entryID)
+        }
+        storedEntries[index].progressChapter = max(0, chapter)
+    }
+
     public func remove(entryID: UUID) async throws {
         storedEntries.removeAll { $0.id == entryID }
     }
@@ -632,6 +668,13 @@ public actor InMemorySessionRepository: SessionRepository {
     public func finish(sessionID: UUID) async throws {
         guard var session = sessions[sessionID] else { return }
         session.isFinished = true
+        sessions[sessionID] = session
+    }
+
+    public func setGoal(_ goal: String?, for sessionID: UUID) async throws {
+        guard var session = sessions[sessionID] else { return }
+        let trimmed = goal?.trimmingCharacters(in: .whitespacesAndNewlines)
+        session.goal = (trimmed?.isEmpty ?? true) ? nil : trimmed
         sessions[sessionID] = session
     }
 }
@@ -719,6 +762,9 @@ public actor InMemoryCardRepository: CardRepository {
         let existingVersions = versionsByCardID[cardID] ?? []
         let parent = existingVersions.last
 
+        if let requestedBook = content.bookID, requestedBook != existing.bookID {
+            throw CoreError.invalidContext("a card cannot move to another book")
+        }
         var updated = content
         updated.id = cardID
         updated.version = (parent?.snapshot.version ?? existing.version) + 1
