@@ -1,0 +1,365 @@
+{
+  "version": 1,
+  "books": [
+    {
+      "id": "A1B2C3D4-0000-4000-8000-000000000001",
+      "title": "乡土中国",
+      "author": "费孝通",
+      "genre": "practical",
+      "subgenre": "社会学",
+      "pinyin": "xiangtuzhongguo",
+      "pinyinInitials": "xtzg",
+      "hotScore": 98
+    },
+    {
+      "id": "A1B2C3D4-0000-4000-8000-000000000002",
+      "title": "活着",
+      "author": "余华",
+      "genre": "literature",
+      "subgenre": "当代小说",
+      "pinyin": "huozhe",
+      "pinyinInitials": "hz",
+      "hotScore": 96
+    },
+    {
+      "id": "A1B2C3D4-0000-4000-8000-000000000003",
+      "title": "三体",
+      "author": "刘慈欣",
+      "genre": "literature",
+      "subgenre": "科幻",
+      "pinyin": "santi",
+      "pinyinInitials": "st",
+      "hotScore": 94
+    },
+    {
+      "id": "A1B2C3D4-0000-4000-8000-000000000004",
+      "title": "置身事内",
+      "author": "兰小欢",
+      "genre": "practical",
+      "subgenre": "经济学",
+      "pinyin": "zhishenshinei",
+      "pinyinInitials": "zssn",
+      "hotScore": 90
+    },
+    {
+      "id": "A1B2C3D4-0000-4000-8000-000000000005",
+      "title": "人类简史",
+      "author": "尤瓦尔·赫拉利",
+      "genre": "history",
+      "subgenre": "世界史",
+      "pinyin": "renleijianshi",
+      "pinyinInitials": "rljs",
+      "hotScore": 88
+    },
+    {
+      "id": "A1B2C3D4-0000-4000-8000-000000000006",
+      "title": "红楼梦",
+      "author": "曹雪芹",
+      "genre": "literature",
+      "subgenre": "古典小说",
+      "pinyin": "hongloumeng",
+      "pinyinInitials": "hlm",
+      "hotScore": 92
+    },
+    {
+      "id": "A1B2C3D4-0000-4000-8000-000000000007",
+      "title": "围城",
+      "author": "钱锺书",
+      "genre": "literature",
+      "subgenre": "现代小说",
+      "pinyin": "weicheng",
+      "pinyinInitials": "wc",
+      "hotScore": 85
+    },
+    {
+      "id": "A1B2C3D4-0000-4000-8000-000000000008",
+      "title": "百年孤独",
+      "author": "加西亚·马尔克斯",
+      "genre": "literature",
+      "subgenre": "外国小说",
+      "pinyin": "bainiangudu",
+      "pinyinInitials": "bngd",
+      "hotScore": 89
+    },
+    {
+      "id": "A1B2C3D4-0000-4000-8000-000000000009",
+      "title": "我与地坛",
+      "author": "史铁生",
+      "genre": "literature",
+      "subgenre": "散文",
+      "pinyin": "woyuditan",
+      "pinyinInitials": "wydt",
+      "hotScore": 83
+    },
+    {
+      "id": "A1B2C3D4-0000-4000-8000-000000000010",
+      "title": "刀锋",
+      "author": "毛姆",
+      "genre": "literature",
+      "subgenre": "外国小说",
+      "pinyin": "daofeng",
+      "pinyinInitials": "df",
+      "hotScore": 78
+    },
+    {
+      "id": "A1B2C3D4-0000-4000-8000-000000000011",
+      "title": "局外人",
+      "author": "加缪",
+      "genre": "literature",
+      "subgenre": "外国小说",
+      "pinyin": "juwairen",
+      "pinyinInitials": "jwr",
+      "hotScore": 82
+    },
+    {
+      "id": "A1B2C3D4-0000-4000-8000-000000000012",
+      "title": "老人与海",
+      "author": "海明威",
+      "genre": "literature",
+      "subgenre": "外国小说",
+      "pinyin": "laorenyuhai",
+      "pinyinInitials": "lryh",
+      "hotScore": 80
+    },
+    {
+      "id": "A1B2C3D4-0000-4000-8000-000000000013",
+      "title": "平凡的世界",
+      "author": "路遥",
+      "genre": "literature",
+      "subgenre": "当代小说",
+      "pinyin": "pingfandeshijie",
+      "pinyinInitials": "pfdsj",
+      "hotScore": 87
+    },
+    {
+      "id": "A1B2C3D4-0000-4000-8000-000000000014",
+      "title": "理想国",
+      "author": "柏拉图",
+      "genre": "philosophy",
+      "subgenre": "古希腊哲学",
+      "pinyin": "lixiangguo",
+      "pinyinInitials": "lxg",
+      "hotScore": 76
+    },
+    {
+      "id": "A1B2C3D4-0000-4000-8000-000000000015",
+      "title": "沉思录",
+      "author": "马可·奥勒留",
+      "genre": "philosophy",
+      "subgenre": "斯多葛",
+      "pinyin": "chensilu",
+      "pinyinInitials": "csl",
+      "hotScore": 74
+    },
+    {
+      "id": "A1B2C3D4-0000-4000-8000-000000000016",
+      "title": "苏菲的世界",
+      "author": "乔斯坦·贾德",
+      "genre": "philosophy",
+      "subgenre": "哲学入门",
+      "pinyin": "sufeideshijie",
+      "pinyinInitials": "sfdsj",
+      "hotScore": 81
+    },
+    {
+      "id": "A1B2C3D4-0000-4000-8000-000000000017",
+      "title": "中国哲学简史",
+      "author": "冯友兰",
+      "genre": "philosophy",
+      "subgenre": "中国哲学",
+      "pinyin": "zhongguozhexuejianshi",
+      "pinyinInitials": "zgzxjs",
+      "hotScore": 79
+    },
+    {
+      "id": "A1B2C3D4-0000-4000-8000-000000000018",
+      "title": "哲学的慰藉",
+      "author": "阿兰·德波顿",
+      "genre": "philosophy",
+      "subgenre": "哲学入门",
+      "pinyin": "zhexuedeweijie",
+      "pinyinInitials": "zxdyj",
+      "hotScore": 72
+    },
+    {
+      "id": "A1B2C3D4-0000-4000-8000-000000000019",
+      "title": "自私的基因",
+      "author": "理查德·道金斯",
+      "genre": "science",
+      "subgenre": "生物学",
+      "pinyin": "zisidejiyin",
+      "pinyinInitials": "zsdjy",
+      "hotScore": 77
+    },
+    {
+      "id": "A1B2C3D4-0000-4000-8000-000000000020",
+      "title": "时间简史",
+      "author": "史蒂芬·霍金",
+      "genre": "science",
+      "subgenre": "物理",
+      "pinyin": "shijianjianshi",
+      "pinyinInitials": "sjjss",
+      "hotScore": 84
+    },
+    {
+      "id": "A1B2C3D4-0000-4000-8000-000000000021",
+      "title": "万物简史",
+      "author": "比尔·布莱森",
+      "genre": "science",
+      "subgenre": "科学史",
+      "pinyin": "wanwujianshi",
+      "pinyinInitials": "wwjs",
+      "hotScore": 75
+    },
+    {
+      "id": "A1B2C3D4-0000-4000-8000-000000000022",
+      "title": "枪炮、病菌与钢铁",
+      "author": "贾雷德·戴蒙德",
+      "genre": "history",
+      "subgenre": "世界史",
+      "pinyin": "qiangpaobingjunyugangtie",
+      "pinyinInitials": "qpbjygt",
+      "hotScore": 86
+    },
+    {
+      "id": "A1B2C3D4-0000-4000-8000-000000000023",
+      "title": "万历十五年",
+      "author": "黄仁宇",
+      "genre": "history",
+      "subgenre": "中国史",
+      "pinyin": "wanlishiwunian",
+      "pinyinInitials": "wlswn",
+      "hotScore": 88
+    },
+    {
+      "id": "A1B2C3D4-0000-4000-8000-000000000024",
+      "title": "中国历代政治得失",
+      "author": "钱穆",
+      "genre": "history",
+      "subgenre": "中国史",
+      "pinyin": "zhongguolidaizhengzhideshi",
+      "pinyinInitials": "zgldzs",
+      "hotScore": 80
+    },
+    {
+      "id": "A1B2C3D4-0000-4000-8000-000000000025",
+      "title": "叫魂",
+      "author": "孔飞力",
+      "genre": "history",
+      "subgenre": "中国史",
+      "pinyin": "jiaohun",
+      "pinyinInitials": "jh",
+      "hotScore": 73
+    },
+    {
+      "id": "A1B2C3D4-0000-4000-8000-000000000026",
+      "title": "显微镜下的大明",
+      "author": "马伯庸",
+      "genre": "history",
+      "subgenre": "中国史",
+      "pinyin": "xianweijingxiadedaming",
+      "pinyinInitials": "xwjxddm",
+      "hotScore": 82
+    },
+    {
+      "id": "A1B2C3D4-0000-4000-8000-000000000027",
+      "title": "什么是数学",
+      "author": "柯朗",
+      "genre": "mathematics",
+      "subgenre": "数学入门",
+      "pinyin": "shenmeshenshuxue",
+      "pinyinInitials": "smssx",
+      "hotScore": 70
+    },
+    {
+      "id": "A1B2C3D4-0000-4000-8000-000000000028",
+      "title": "几何原本",
+      "author": "欧几里得",
+      "genre": "mathematics",
+      "subgenre": "几何",
+      "pinyin": "jiheyuanben",
+      "pinyinInitials": "jhyb",
+      "hotScore": 71
+    },
+    {
+      "id": "A1B2C3D4-0000-4000-8000-000000000029",
+      "title": "从一到无穷大",
+      "author": "伽莫夫",
+      "genre": "mathematics",
+      "subgenre": "科普",
+      "pinyin": "congyidaowuqiongda",
+      "pinyinInitials": "cydwqd",
+      "hotScore": 76
+    },
+    {
+      "id": "A1B2C3D4-0000-4000-8000-000000000030",
+      "title": "费马大定理",
+      "author": "辛格",
+      "genre": "mathematics",
+      "subgenre": "数论",
+      "pinyin": "feimadadingli",
+      "pinyinInitials": "fmddl",
+      "hotScore": 69
+    },
+    {
+      "id": "A1B2C3D4-0000-4000-8000-000000000031",
+      "title": "原则",
+      "author": "瑞·达利欧",
+      "genre": "practical",
+      "subgenre": "决策",
+      "pinyin": "yuanze",
+      "pinyinInitials": "yz",
+      "hotScore": 85
+    },
+    {
+      "id": "A1B2C3D4-0000-4000-8000-000000000032",
+      "title": "思考，快与慢",
+      "author": "丹尼尔·卡尼曼",
+      "genre": "practical",
+      "subgenre": "认知",
+      "pinyin": "sikaokuaiyuman",
+      "pinyinInitials": "skkym",
+      "hotScore": 89
+    },
+    {
+      "id": "A1B2C3D4-0000-4000-8000-000000000033",
+      "title": "非暴力沟通",
+      "author": "马歇尔·卢森堡",
+      "genre": "practical",
+      "subgenre": "沟通",
+      "pinyin": "feibaoligoutong",
+      "pinyinInitials": "fblgt",
+      "hotScore": 84
+    },
+    {
+      "id": "A1B2C3D4-0000-4000-8000-000000000034",
+      "title": "金字塔原理",
+      "author": "芭芭拉·明托",
+      "genre": "practical",
+      "subgenre": "表达",
+      "pinyin": "jinzitayuanli",
+      "pinyinInitials": "jztyl",
+      "hotScore": 81
+    },
+    {
+      "id": "A1B2C3D4-0000-4000-8000-000000000035",
+      "title": "掌控习惯",
+      "author": "詹姆斯·克利尔",
+      "genre": "practical",
+      "subgenre": "习惯",
+      "pinyin": "zhangkongxiguan",
+      "pinyinInitials": "zkxg",
+      "hotScore": 86
+    },
+    {
+      "id": "A1B2C3D4-0000-4000-8000-000000000036",
+      "title": "经济学的思维方式",
+      "author": "保罗·海恩",
+      "genre": "practical",
+      "subgenre": "经济学",
+      "pinyin": "jingjixuedesiweifangshi",
+      "pinyinInitials": "jjxdswfs",
+      "hotScore": 74
+    }
+  ]
+}
