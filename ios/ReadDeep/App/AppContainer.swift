@@ -1,6 +1,7 @@
 import Foundation
 import Observation
 import SwiftUI
+import UIKit
 
 // MARK: - Routes
 
@@ -51,16 +52,23 @@ enum AddBookOutcome: Equatable {
     }
 }
 
+/// Where the BYOK key currently lives. `keychain` is the only state that lets
+/// the app build a real network client; `memoryOnly` is the fallback when the
+/// Keychain refuses the write (stub build, locked device, entitlements).
 enum KeyStatus: Equatable {
     case missing
-    case saved
+    case keychain
+    case memoryOnly
 
     var label: String {
         switch self {
         case .missing: "还没配置"
-        case .saved: "已保存在演示内存"
+        case .keychain: "已保存（Keychain）"
+        case .memoryOnly: "仅本次运行有效（内存）"
         }
     }
+
+    var isSaved: Bool { self != .missing }
 }
 
 // MARK: - Container
@@ -75,8 +83,13 @@ final class AppContainer {
     let sessions: any SessionRepository
     let cards: any CardRepository
     let coachNotes: any CoachNoteRepository
-    let coach: any CoachResponding
+    let keyStore: any APIKeyStoring
     let catalog: DemoCatalog
+
+    /// Question bank of coach-v1 (110 moves), loaded once from the Core assets.
+    let moveLibrary: CoachMoveLibrary
+    let stageMachine: StageMachine
+    let contextBuilder: ContextBuilder
 
     // Concrete demo handles for demo-only helpers (progress, review records)
     private let shelfStore: DemoShelfRepository
@@ -107,11 +120,12 @@ final class AppContainer {
     var addBookPreview: BookSnapshot?
     var addBookAutoStatus: ShelfStatus?
 
-    // MARK: Settings (in-memory demo)
+    // MARK: Settings (Key: Keychain with an in-memory fallback)
 
     var selectedProviderID: String = LLMProviderPresets.all.first?.id ?? "agnes"
     var modelName: String = LLMProviderPresets.all.first?.defaultModel ?? "agnes-3.0-flash"
-    var apiKey: String = ""
+    private(set) var apiKey: String = ""
+    private(set) var keyStatus: KeyStatus = .missing
     var preferencesEnabled = true
 
     // MARK: Session state
@@ -145,9 +159,53 @@ final class AppContainer {
         self.sessions = sessions
         self.cards = cards
         self.coachNotes = notes
-        self.coach = DemoCoachService()
+        self.keyStore = KeychainAPIKeyStore(service: Self.keychainService)
+        self.moveLibrary = CoachMoveLibrary.builtIn()
+        self.stageMachine = StageMachine()
+        self.contextBuilder = ContextBuilder()
         self.catalog = DemoCatalog.bundled()
         self.screenshot = screenshot
+    }
+
+    /// Dev namespace: a development key must never mix with a released one.
+    static let keychainService = "com.readdeep.llm.dev"
+
+    /// Non-secret placeholder used only by the `-screen settings` route so the
+    /// screenshot shows the post-save key state. Not a credential.
+    static let screenshotKeyPlaceholder = "demo-key-not-a-credential-0004"
+
+    /// Reproduces the "saved, Keychain unavailable" state without writing
+    /// anything anywhere. The displayed row is the same one `saveKey` produces
+    /// when `KeychainAPIKeyStore` refuses the write.
+    private func prepareSettingsScreenshot() {
+        apiKey = Self.screenshotKeyPlaceholder
+        keyStatus = .memoryOnly
+        toastTask?.cancel()
+        toast = nil
+    }
+
+    // MARK: Coach wiring (Demo ⇄ BYOK)
+
+    /// The coach the session actually talks to.
+    ///
+    /// - Keychain-backed key → BYOK path: `OpenAICompatibleClient` over
+    ///   `URLSessionTransport`. That client is still a backend stub in this
+    ///   branch, so this branch only becomes reachable once backend lands it.
+    /// - Otherwise → `DemoCoachClient`, which still drives the real
+    ///   `CoachService` (real prompt, real guardrails, real JSON parse, real
+    ///   fallback) with zero network traffic.
+    var coach: any CoachResponding {
+        if keyStatus == .keychain, !apiKey.isEmpty {
+            return CoachService(
+                llm: OpenAICompatibleClient(
+                    baseURL: currentProvider.baseURL,
+                    apiKey: apiKey,
+                    transport: URLSessionTransport()
+                ),
+                model: modelName
+            )
+        }
+        return CoachService(llm: DemoCoachClient(), model: modelName)
     }
 
     // MARK: Boot
@@ -155,11 +213,25 @@ final class AppContainer {
     func bootstrap() async {
         guard !didSeed else { return }
         didSeed = true
+        loadStoredKey()
         if !ProcessInfo.processInfo.arguments.contains("-empty") {
             await seedDemoData()
         }
         await refreshAll()
         await prepareScreenshot()
+    }
+
+    /// Reads the key that belongs to the selected provider from the Keychain.
+    /// A refusal (stub build, locked device) just leaves the app in demo mode.
+    private func loadStoredKey() {
+        do {
+            let stored = try keyStore.key(for: currentProvider.id) ?? ""
+            apiKey = stored
+            keyStatus = stored.isEmpty ? .missing : .keychain
+        } catch {
+            apiKey = ""
+            keyStatus = .missing
+        }
     }
 
     private func seedDemoData() async {
@@ -196,6 +268,7 @@ final class AppContainer {
             tab = .read
         case .settings:
             tab = .settings
+            prepareSettingsScreenshot()
         case .card:
             tab = .read
             presentedDraft = DemoSeed.cardShowcase(catalog: catalog)
@@ -253,7 +326,7 @@ final class AppContainer {
     private func prepareSessionScreenshot() async {
         guard let book = catalog.book(titled: "乡土中国") ?? entries.first?.book else { return }
         let goal = "弄明白「差序格局」到底在说什么。"
-        let profile = ProfileContext(genre: book.genre, subgenre: book.subgenre)
+        let profile = Self.coachProfile(for: book)
         guard let created = try? await sessions.createSession(bookID: book.id, goal: goal, profile: profile) else {
             return
         }
@@ -317,14 +390,11 @@ final class AppContainer {
         LLMProviderPresets.all.first { $0.id == selectedProviderID } ?? LLMProviderPresets.all[0]
     }
 
-    var keyStatus: KeyStatus {
-        apiKey.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? .missing : .saved
-    }
-
+    /// Only the last four characters ever reach the screen (or a screenshot).
     var maskedKey: String {
-        guard !apiKey.isEmpty else { return "未配置" }
-        let tail = apiKey.suffix(4)
-        return "sk-••••••••\(tail)"
+        let trimmed = apiKey.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return "未配置" }
+        return "•••••••• \(trimmed.suffix(4))"
     }
 
     var enabledNotes: [CoachNoteSnapshot] {
@@ -434,8 +504,16 @@ final class AppContainer {
 
     // MARK: Session actions
 
+    /// The coach only needs the genre: the move bank's `subgenre` tags are
+    /// English method tags (fiction/poetry/drama/any) while the catalog uses
+    /// Chinese genre labels, so passing one filters out every move of that
+    /// genre (literature + 当代小说 → 0 candidates).
+    static func coachProfile(for book: BookSnapshot) -> ProfileContext {
+        ProfileContext(genre: book.genre)
+    }
+
     func startSession(book: BookSnapshot) async {
-        let profile = ProfileContext(genre: book.genre, subgenre: book.subgenre)
+        let profile = Self.coachProfile(for: book)
         guard let created = try? await sessions.createSession(bookID: book.id, goal: nil, profile: profile) else {
             showToast("这次没开起来，请再试一次。")
             return
@@ -480,74 +558,145 @@ final class AppContainer {
         streamingText = ""
 
         let context = buildContext(active: active, turns: sessionTurns)
-        let candidates = DemoMoveLibrary().candidates(for: context.profile, stage: context.stage)
+        let plan = candidatePlan(for: context.profile, from: context.stage)
 
-        if let streaming = coach as? any StreamingCoach {
-            do {
-                for try await event in streaming.stream(context: context, candidates: candidates) {
-                    switch event {
-                    case .progress(let raw):
-                        streamingText = Self.previewText(from: raw)
-                    case .finished(let result):
-                        await completeCoachTurn(result, active: active)
-                    }
-                }
-            } catch {
-                await completeCoachTurn(
-                    CoachTurnResult(
-                        output: DemoCoachService.fallback(
-                            context: context,
-                            stage: DemoPacing.next(after: context.stage),
-                            moveID: candidates.first?.id ?? "demo.retell.1"
-                        ),
-                        promptVersion: "coach-v1-demo",
-                        candidateMoveIDs: candidates.map(\.id),
-                        usedSafeFallback: true
-                    ),
-                    active: active
-                )
+        do {
+            guard !plan.moves.isEmpty else {
+                throw CoreError.invalidContext("no candidates for \(context.profile.genre.rawValue)")
             }
-        } else if let result = try? await coach.respond(context: context, candidates: candidates) {
+            let result = try await coach.respond(context: context, candidates: plan.moves)
+            await reveal(result)
             await completeCoachTurn(result, active: active)
-        } else {
-            showToast("这一次没接上，继续说就好。")
+        } catch {
+            showToast(Self.message(for: error))
         }
 
         isThinking = false
         streamingText = ""
     }
 
-    private func completeCoachTurn(_ result: CoachTurnResult, active: ActiveSession) async {
-        let output = result.output
-        let text = [output.acknowledgment, output.question]
-            .filter { !$0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+    /// Candidates for the stage the coach should move the reader to.
+    ///
+    /// `context.stage` stays the *current* stage (prompt + guardrails read it);
+    /// only the candidate moves come from a stage 1–2 steps ahead, which is
+    /// exactly what `StageMachine.canTransition` allows and what makes the
+    /// capsule advance. The bank is sparse, so empty stages are skipped
+    /// (`practical`/`science` have no `clarify` moves, `mathematics` no
+    /// `challenge`).
+    private func candidatePlan(
+        for profile: ProfileContext,
+        from current: ReadingStage
+    ) -> (stage: ReadingStage, moves: [CoachMove]) {
+        let forward = [1, 2].compactMap { delta in
+            ReadingStage.allCases.first { $0.order == current.order + delta }
+        }
+        for stage in forward {
+            let moves = moveLibrary.candidates(for: profile, stage: stage, limit: 5)
+            if !moves.isEmpty { return (stage, moves) }
+        }
+        let here = moveLibrary.candidates(for: profile, stage: current, limit: 5)
+        if !here.isEmpty { return (current, here) }
+        let wrapUp = moveLibrary.candidates(for: profile, stage: .internalize, limit: 5)
+        return wrapUp.isEmpty ? (current, []) : (.internalize, wrapUp)
+    }
+
+    /// Types the coach's words out character by character. The content is
+    /// `CoachTurnResult` and nothing else; only the timing is cosmetic.
+    private func reveal(_ result: CoachTurnResult) async {
+        let text = Self.displayText(result.output)
+        guard !text.isEmpty else { return }
+        if UIAccessibility.isReduceMotionEnabled {
+            streamingText = text
+            try? await Task.sleep(for: .milliseconds(160))
+            return
+        }
+        var revealed = ""
+        var index = text.startIndex
+        while index < text.endIndex {
+            let end = text.index(index, offsetBy: 2, limitedBy: text.endIndex) ?? text.endIndex
+            revealed += String(text[index..<end])
+            streamingText = revealed
+            index = end
+            try? await Task.sleep(for: .milliseconds(12))
+        }
+        try? await Task.sleep(for: .milliseconds(80))
+    }
+
+    static func displayText(_ output: CoachOutput) -> String {
+        [output.acknowledgment, output.question]
+            .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
+            .filter { !$0.isEmpty }
             .joined(separator: "\n\n")
+    }
+
+    private func completeCoachTurn(_ result: CoachTurnResult, active: ActiveSession) async {
+        // The reader may have ended or left the session while the coach was
+        // replying; never resurrect a closed transcript.
+        guard activeSession?.id == active.id else { return }
+        let output = result.output
+        let nextStage = stageMachine.resolve(current: sessionStage, proposed: output.stage)
         let turn = TurnSnapshot(
             role: .assistant,
-            content: text,
-            stage: output.stage
+            content: Self.displayText(output),
+            stage: nextStage
         )
         try? await sessions.append(turn, to: active.id)
-        try? await sessions.advanceStage(output.stage, for: active.id)
+        try? await sessions.advanceStage(nextStage, for: active.id)
         sessionTurns = (try? await sessions.turns(in: active.id)) ?? sessionTurns + [turn]
-        sessionStage = output.stage
+        sessionStage = nextStage
         if var snapshot = activeSession?.snapshot {
-            snapshot.stage = output.stage
+            snapshot.stage = nextStage
             snapshot.turnCount = sessionTurns.count
             activeSession?.snapshot = snapshot
+        }
+        if result.usedSafeFallback {
+            showToast("模型这次没按格式回，我先用最简单的问法接住你。")
         }
     }
 
     private func buildContext(active: ActiveSession, turns: [TurnSnapshot]) -> CoachContext {
-        let notesForContext = preferencesEnabled ? Array(notes.filter(\.enabled).prefix(3)) : []
-        return CoachContext(
+        contextBuilder.build(
             goal: active.goal.isEmpty ? nil : active.goal,
             profile: active.profile,
             stage: sessionStage,
-            recentTurns: Array(turns.suffix(6)),
-            authorizedCards: Array(confirmedCards.prefix(3)),
-            coachNotes: notesForContext
+            turns: turns,
+            cards: confirmedCards,
+            notes: preferencesEnabled ? notes : []
         )
+    }
+
+    /// Turns a coach failure into a next step instead of a stack trace. The
+    /// reader never sees provider jargon.
+    private static func message(for error: Error) -> String {
+        if let core = error as? CoreError {
+            switch core {
+            case .invalidContext:
+                return "这一步暂时没有合适的问法，换个说法或者说「先停一下」。"
+            case .notImplemented:
+                return "这个能力还没接上（演示模式），可以先换个说法继续。"
+            case .decodingFailed, .limitReached:
+                return "这一次没接上，再发一次就好。"
+            }
+        }
+        if let llm = error as? LLMError {
+            switch llm {
+            case .unauthorized:
+                return "Key 没通过校验，去设置里换一个。"
+            case .insufficientBalance:
+                return "账户余额不够了，先换个 Key。"
+            case .rateLimited:
+                return "请求太密了，等几秒再发。"
+            case .timeout:
+                return "等太久了，网络可能不稳。再发一次。"
+            case .network:
+                return "网络没接上，检查一下代理。"
+            case .cancelled:
+                return "这次发送取消了。"
+            case .invalidResponse, .server:
+                return "模型回的内容对不上，再发一次。"
+            }
+        }
+        return "这一次没接上，再发一次就好。"
     }
 
     func recordFeedback(_ feedback: SessionFeedback) {
@@ -697,11 +846,34 @@ final class AppContainer {
     func selectProvider(_ provider: LLMProvider) {
         selectedProviderID = provider.id
         modelName = provider.defaultModel
+        loadStoredKey()
     }
 
+    /// Saves through `KeychainAPIKeyStore`. A Keychain refusal never blocks the
+    /// reader: the key stays in memory for this run and the UI says so. Only a
+    /// Keychain-backed key switches the coach to the real BYOK client.
     func saveKey(_ key: String) {
-        apiKey = key.trimmingCharacters(in: .whitespacesAndNewlines)
-        showToast(apiKey.isEmpty ? "Key 已清空" : "Key 记在演示内存里，重启会清空")
+        let trimmed = key.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else {
+            clearKey()
+            return
+        }
+        apiKey = trimmed
+        do {
+            try keyStore.save(trimmed, for: currentProvider.id)
+            keyStatus = .keychain
+            showToast("Key 已保存（Keychain）")
+        } catch {
+            keyStatus = .memoryOnly
+            showToast("Keychain 现在不可用：Key 仅本次运行有效")
+        }
+    }
+
+    func clearKey() {
+        apiKey = ""
+        keyStatus = .missing
+        try? keyStore.removeKey(for: currentProvider.id)
+        showToast("Key 已清空")
     }
 
     func clearAllData() async {
@@ -796,46 +968,5 @@ final class AppContainer {
 
         lines.append("> 这份导出只包含你自己写下的文字。AI 只整理，没有改你的意思。")
         return lines.joined(separator: "\n")
-    }
-
-    // MARK: Streaming preview
-
-    /// Pulls readable text out of a partially-streamed JSON object so the
-    /// session can type the coach's words instead of raw JSON.
-    static func previewText(from raw: String) -> String {
-        let acknowledgment = partialString("acknowledgment", in: raw)
-        let question = partialString("question", in: raw)
-        var parts: [String] = []
-        if !acknowledgment.isEmpty { parts.append(acknowledgment) }
-        if !question.isEmpty { parts.append(question) }
-        return parts.joined(separator: "\n\n")
-    }
-
-    private static func partialString(_ key: String, in raw: String) -> String {
-        guard let keyRange = raw.range(of: "\"\(key)\"") else { return "" }
-        guard let colon = raw[keyRange.upperBound...].firstIndex(of: ":") else { return "" }
-        guard let opening = raw[colon...].firstIndex(of: "\"") else { return "" }
-        var result = ""
-        var escaped = false
-        var index = raw.index(after: opening)
-        while index < raw.endIndex {
-            let character = raw[index]
-            if escaped {
-                switch character {
-                case "n": result.append("\n")
-                case "t": result.append("\t")
-                default: result.append(character)
-                }
-                escaped = false
-            } else if character == "\\" {
-                escaped = true
-            } else if character == "\"" {
-                break
-            } else {
-                result.append(character)
-            }
-            index = raw.index(after: index)
-        }
-        return result.trimmingCharacters(in: .whitespacesAndNewlines)
     }
 }

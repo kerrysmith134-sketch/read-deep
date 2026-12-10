@@ -4,7 +4,6 @@ struct SettingsView: View {
     @Environment(AppContainer.self) private var app
 
     @State private var keyInput = ""
-    @State private var keySaved = false
     @State private var showDeleteConfirm = false
 
     var body: some View {
@@ -270,12 +269,14 @@ struct SettingsView: View {
                     Text(app.keyStatus.label)
                         .font(RDFont.uiTiny)
                         .foregroundStyle(app.keyStatus == .missing ? RDColor.faint : RDColor.pine)
+                        .accessibilityIdentifier("settings.keyStatus")
                 }
                 Spacer()
                 if app.keyStatus != .missing {
                     Text(app.maskedKey)
                         .font(RDFont.sans(11, weight: .regular, relativeTo: .caption2))
                         .foregroundStyle(RDColor.muted)
+                        .accessibilityIdentifier("settings.keyMasked")
                 }
             }
 
@@ -296,18 +297,18 @@ struct SettingsView: View {
                 Button {
                     RDHaptic.select()
                     app.saveKey(keyInput)
-                    keySaved = !keyInput.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+                    keyInput = ""
                 } label: {
-                    Text(keySaved ? "已保存" : "保存")
+                    Text(app.keyStatus.isSaved ? "已保存" : "保存")
                         .font(RDFont.uiSmallMedium)
-                        .foregroundStyle(keySaved ? RDColor.pine : RDColor.accent)
+                        .foregroundStyle(app.keyStatus.isSaved ? RDColor.pine : RDColor.accent)
                         .frame(minWidth: 52, minHeight: 44)
                         .contentShape(Rectangle())
                 }
                 .accessibilityIdentifier("settings.saveKey")
             }
 
-            Text("演示模式：不发起真实网络请求，Key 只放在内存里，重启就清空。")
+            Text("Key 先存本机 Keychain（仅这台设备）；不可用时只在这次运行的内存里，重启就清空。不写日志、不进截图。")
                 .font(RDFont.uiTiny)
                 .foregroundStyle(RDColor.faint)
                 .fixedSize(horizontal: false, vertical: true)

@@ -6,7 +6,6 @@ struct OnboardingView: View {
 
     @State private var step = 0
     @State private var key = ""
-    @State private var savedKey = false
 
     var body: some View {
         VStack(spacing: 0) {
@@ -150,16 +149,15 @@ struct OnboardingView: View {
                 Button {
                     RDHaptic.select()
                     app.saveKey(key)
-                    savedKey = !key.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
                 } label: {
                     HStack(spacing: 6) {
-                        Text(savedKey ? "已记在本机" : "记在本机（演示）")
+                        Text(app.keyStatus.isSaved ? "已记在本机" : "记在本机")
                             .font(RDFont.uiSmallMedium)
-                        if savedKey {
+                        if app.keyStatus.isSaved {
                             RDIcon(name: .check, size: 12, lineWidth: 1.8)
                         }
                     }
-                    .foregroundStyle(savedKey ? RDColor.pine : RDColor.accent)
+                    .foregroundStyle(app.keyStatus.isSaved ? RDColor.pine : RDColor.accent)
                     .frame(minHeight: 44)
                 }
                 .accessibilityIdentifier("onboarding.saveKey")
@@ -245,14 +243,14 @@ struct OnboardingView: View {
                         .strokeBorder(RDColor.line, lineWidth: 1)
                 }
                 .accessibilityIdentifier("onboarding.key")
-            Text("演示版只存在内存里，重启就清空；不会发起真实网络请求。")
+            Text("先存本机 Keychain；不可用时只在这次运行的内存里，重启就清空。")
                 .font(RDFont.uiTiny)
                 .foregroundStyle(RDColor.faint)
         }
     }
 
     private var keySavedText: String {
-        if savedKey { return "已记录。演示环境不联网校验，也不会写入磁盘。" }
+        if app.keyStatus.isSaved { return "已记录：只在启动时从本机读回，不写日志、不进截图。" }
         return "只保存在这台 iPhone；不 iCloud 同步。"
     }
 
