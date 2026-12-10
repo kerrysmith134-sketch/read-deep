@@ -33,6 +33,9 @@ v0.1 交付了「Core 测试全绿 + App 可跑 Demo」，但两者没接线。�
 冻结（本轮不许改）：`Contracts.swift`（连 `SSEParser` 也不许再动）、`Transport.swift`、
 `Package.swift`、`ios/project.yml`。
 
+`AI/{URLSessionTransport,OpenAICompatibleClient,KeychainAPIKeyStore}.swift` 是**签名已冻结的 stub**，
+backend 只替换函数体 / 私有实现，不改 public 签名；其余 agent 只读。
+
 ---
 
 ## 2. 新增契约（`Transport.swift` 已冻结）
