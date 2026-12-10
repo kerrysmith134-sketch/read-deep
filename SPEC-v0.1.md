@@ -192,7 +192,9 @@ xcrun simctl io 278C8585-8633-4061-B856-9F7CC235C5C0 screenshot build/screens/la
   - `profile.subgenre == nil` 或 `move.subgenre == nil || move.subgenre == "any" || move.subgenre == profile.subgenre`；
   - `profile.mode == nil` 或 `move.mode == nil || move.mode == "any" || move.mode == profile.mode!.rawValue`。
 - 排序：先按 `stage`（枚举顺序），再按 `id` 字典序；返回前 `limit` 条。
-- `count(for:)`：`genre == "any" || genre == 该 profile` 的条数（6 个 profile 各 15；any 20）。
+- `count(for:)`：`genre == "any" || genre == 该 profile` 的条数（字面公式，含通用招式）：
+  内置库每个 profile = 15 + 20 = **35**，`count(for: .literature) == 35`。"6×15 + any20" 的分布
+  由资产测试负责，不要用 `count` 断言 15。
 
 ### 3.7 `CardDraftValidator`
 
