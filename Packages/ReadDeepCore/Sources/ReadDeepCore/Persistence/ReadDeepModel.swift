@@ -10,6 +10,19 @@ import Foundation
 // CloudKit-oriented constraints are followed even though v0.1 does not sync:
 // relationships are optional with inverses, unordered to-many ordering uses an
 // explicit `sortIndex`, and scalar attributes have defaults.
+//
+// MIGRATION RULE — a store file is created on the first launch and SQLite only
+// gets Core Data's *lightweight* migration. That migration can add attributes;
+// it cannot drop them, rename them, make an optional attribute required, or
+// change an attribute's type. So, for this model:
+//
+//   * ONLY ADD NEW OPTIONAL ATTRIBUTES (or optional/new relationships).
+//   * NEVER delete, rename, retype or tighten an existing property.
+//   * NEVER add a uniqueness constraint (CloudKit does not support it either).
+//
+// Storing the book association as an optional `bookID` string is part of that
+// rule: the column already exists in shipped stores, so its type stays as is
+// and the UUID conversion happens in the snapshot mapping below.
 // =============================================================================
 
 // MARK: - Managed objects
@@ -78,6 +91,9 @@ final class ReadDeepThoughtCard: NSManagedObject {
     @NSManaged var transfer: String
     @NSManaged var version: Int32
     @NSManaged var status: String
+    /// UUID string of the owning book; optional because rows written before the
+    /// card/book association existed have no value (see MIGRATION RULE above:
+    /// the type is frozen, the UUID conversion lives in `snapshot`/`apply`).
     @NSManaged var bookID: String?
     @NSManaged var sessionID: String?
     @NSManaged var sourceTurnIDsJSON: String?
@@ -206,10 +222,14 @@ extension ReadDeepThoughtCard {
             evidence: evidence,
             openQuestion: openQuestion,
             transfer: transfer,
-            version: Int(version)
+            version: Int(version),
+            bookID: bookID.flatMap(UUID.init(uuidString:))
         )
     }
 
+    /// Writes the five editable fields and the version. The book association is
+    /// only overwritten when the incoming card names a book, so re-saving a
+    /// draft or editing a card from a five-field editor cannot orphan it.
     func apply(_ card: CardSnapshot) {
         title = card.title
         expression = card.expression
@@ -218,6 +238,9 @@ extension ReadDeepThoughtCard {
         openQuestion = card.openQuestion
         transfer = card.transfer
         version = Int32(card.version)
+        if let bookID = card.bookID {
+            self.bookID = bookID.uuidString
+        }
     }
 }
 
