@@ -48,8 +48,9 @@ actor DemoSessionRepository: SessionRepository {
 
     // MARK: Demo helpers
 
-    func setGoal(_ goal: String, for sessionID: UUID) {
-        sessions[sessionID]?.goal = goal
+    func setGoal(_ goal: String?, for sessionID: UUID) async throws {
+        let trimmed = goal?.trimmingCharacters(in: .whitespacesAndNewlines)
+        sessions[sessionID]?.goal = (trimmed?.isEmpty ?? true) ? nil : trimmed
     }
 
     func removeAll() {

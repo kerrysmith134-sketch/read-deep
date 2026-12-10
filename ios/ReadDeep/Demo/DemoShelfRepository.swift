@@ -80,8 +80,10 @@ actor DemoShelfRepository: ShelfRepository {
         return entries[index]
     }
 
-    func setProgress(entryID: UUID, chapter: Int) {
-        guard let index = entries.firstIndex(where: { $0.id == entryID }) else { return }
+    func setProgress(entryID: UUID, chapter: Int) async throws {
+        guard let index = entries.firstIndex(where: { $0.id == entryID }) else {
+            throw ShelfError.entryNotFound(entryID)
+        }
         let total = DemoChapters.total(for: entries[index].book)
         entries[index].progressChapter = min(max(chapter, 0), total - 1)
     }

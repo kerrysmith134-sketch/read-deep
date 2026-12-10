@@ -276,24 +276,40 @@ final class AppContainer {
 
     /// Seeds the demo shelf exactly once: the "first run" test is the one SPEC
     /// v0.3 §4.2 names — no shelf entries **and** no cards.
+    /// Seeds each domain independently so an interrupted first run (the app
+    /// being killed mid-seed) repairs itself on the next launch instead of
+    /// locking in a half-seeded store.
     private func seedIfNeeded() async {
         if let demo = demoBackend {
             await seedDemoData(demo)
             return
         }
+
         let existingEntries = (try? await shelf.entries()) ?? []
-        let existingCards = (try? await cards.cards(bookID: nil)) ?? []
-        guard existingEntries.isEmpty, existingCards.isEmpty else { return }
-        await seedStoreData()
+        if existingEntries.isEmpty {
+            await seedShelf()
+            await seedSession()
+        }
+
+        let confirmed = (try? await cards.cards(bookID: nil)) ?? []
+        let drafts = (try? await cards.drafts()) ?? []
+        if confirmed.isEmpty, drafts.isEmpty {
+            await seedCards()
+        }
+
+        let notes = (try? await coachNotes.notes()) ?? []
+        if notes.isEmpty {
+            await seedNotes()
+        }
     }
 
-    /// First-run seed for the SQLite store — protocol calls only, no Core Data
-    /// access from the App.
-    private func seedStoreData() async {
+    /// First-run shelf seed for the SQLite store — protocol calls only, no Core
+    /// Data access from the App.
+    private func seedShelf() async {
         for seed in DemoSeed.shelfEntries(catalog: catalog) {
             guard let entry = try? await shelf.add(seed.book) else { continue }
             if seed.progress > 0 {
-                chapterOverlay[entry.id] = seed.progress
+                try? await shelf.setProgress(entryID: entry.id, chapter: seed.progress)
             }
             guard seed.status != .wantToRead else { continue }
             do {
@@ -302,22 +318,25 @@ final class AppContainer {
                 showToast("演示书架没能按状态放好，先按想读留着。")
             }
         }
+    }
 
-        if let seed = DemoSeed.seedSession(catalog: catalog),
-           let created = try? await sessions.createSession(
-               bookID: seed.book.id,
-               goal: seed.goal,
-               profile: GenreTagMap.profile(for: seed.book)
-           ) {
-            for turn in seed.turns {
-                try? await sessions.append(turn, to: created.id)
-            }
-            if let lastStage = seed.turns.last(where: { $0.role == .assistant })?.stage {
-                try? await sessions.advanceStage(lastStage, for: created.id)
-            }
-            try? await sessions.finish(sessionID: created.id)
+    private func seedSession() async {
+        guard let seed = DemoSeed.seedSession(catalog: catalog),
+              let created = try? await sessions.createSession(
+                  bookID: seed.book.id,
+                  goal: seed.goal,
+                  profile: GenreTagMap.profile(for: seed.book)
+              ) else { return }
+        for turn in seed.turns {
+            try? await sessions.append(turn, to: created.id)
         }
+        if let lastStage = seed.turns.last(where: { $0.role == .assistant })?.stage {
+            try? await sessions.advanceStage(lastStage, for: created.id)
+        }
+        try? await sessions.finish(sessionID: created.id)
+    }
 
+    private func seedCards() async {
         for seed in DemoSeed.confirmedCards(catalog: catalog).prefix(DemoSeed.confirmedCardSeedCount) {
             try? await cards.saveDraft(seed.card, sourceTurnIDs: [])
             _ = try? await cards.confirmDraft(cardID: seed.card.id)
@@ -327,7 +346,9 @@ final class AppContainer {
         let draft = DemoSeed.pendingDraft(catalog: catalog)
         try? await cards.saveDraft(draft.card, sourceTurnIDs: [])
         cardMeta[draft.card.id] = draft.meta
+    }
 
+    private func seedNotes() async {
         for note in DemoSeed.notes() {
             try? await coachNotes.save(note)
         }
@@ -337,7 +358,7 @@ final class AppContainer {
     private func seedDemoData(_ demo: DemoBackend) async {
         for seed in DemoSeed.shelfEntries(catalog: catalog) {
             if let entry = try? await demo.shelf.add(seed.book, status: seed.status) {
-                await demo.shelf.setProgress(entryID: entry.id, chapter: seed.progress)
+                try? await demo.shelf.setProgress(entryID: entry.id, chapter: seed.progress)
             }
         }
 
@@ -620,13 +641,13 @@ final class AppContainer {
         if let demo = demoBackend {
             _ = try? await demo.shelf.advanceProgress(entryID: shelfEntry.id)
         } else {
-            // Gap A: the protocol has no progress writer, so the chapter lives
-            // in `chapterOverlay` for this run only. Behaviour matches v0.2;
-            // the value does not survive relaunch.
             let total = DemoChapters.total(for: shelfEntry.book)
             let current = entry(forBookID: shelfEntry.book.id)?.progressChapter
                 ?? shelfEntry.progressChapter
-            chapterOverlay[shelfEntry.id] = min(current + 1, max(total - 1, 0))
+            try? await shelf.setProgress(
+                entryID: shelfEntry.id,
+                chapter: min(current + 1, max(total - 1, 0))
+            )
         }
         await refreshAll()
         let current = entry(forBookID: shelfEntry.book.id)?.progressChapter ?? shelfEntry.progressChapter
@@ -687,9 +708,7 @@ final class AppContainer {
         let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { return }
         activeSession?.goal = trimmed
-        // Gap B: `SessionRepository` has no goal writer. The demo backend keeps
-        // it in memory; the store keeps the goal it was created with.
-        await demoBackend?.sessions.setGoal(trimmed, for: active.id)
+        try? await sessions.setGoal(trimmed, for: active.id)
     }
 
     func skipGoal() {
