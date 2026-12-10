@@ -317,7 +317,8 @@ CloudKit 约束：属性 optional 或默认值、关系 optional 且有反向、
 - **G3** App 安装启动成功，截图显示非空白首屏（frontend 提供 3 张图）。
 - **G4** `grep -rn "STUB\|notImplemented" Packages/ReadDeepCore/Sources` 为空
   （P1 Core Data 若声明未做，`ReadDeepStore` 除外但需在 report 说明）。
-- **G5** `Contracts.swift`、`project.yml`、`Package.swift` 在三个分支上均未修改。
+- **G5** `Contracts.swift` 只允许 `SSEParser.event(from:)` 的**函数体**差异（lead 已授权，签名不变）；
+  `project.yml`、`Package.swift` 在三个分支上不得修改。
 - **G6** 无 `.env`/Key/真实 token 入库；无 `print(` 泄漏对话；无 `fatalError`。
 
 ---
