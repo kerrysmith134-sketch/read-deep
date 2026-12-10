@@ -217,6 +217,8 @@ public struct TurnSnapshot: Identifiable, Codable, Sendable, Equatable {
 /// The five user-facing fields. Nil/empty means "left blank" — never invented.
 public struct CardSnapshot: Identifiable, Codable, Sendable, Equatable {
     public var id: UUID
+    /// The book this card belongs to; nil only for legacy/corrupt rows.
+    public var bookID: UUID?
     public var title: String
     /// 我的表达 — the user's own words. Title defaults to this.
     public var expression: String
@@ -238,9 +240,11 @@ public struct CardSnapshot: Identifiable, Codable, Sendable, Equatable {
         evidence: String = "",
         openQuestion: String = "",
         transfer: String = "",
-        version: Int = 1
+        version: Int = 1,
+        bookID: UUID? = nil
     ) {
         self.id = id
+        self.bookID = bookID
         self.title = title
         self.expression = expression
         self.judgment = judgment
