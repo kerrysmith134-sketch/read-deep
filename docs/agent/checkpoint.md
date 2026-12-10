@@ -72,3 +72,16 @@
 - 验证：**316 + 174 = 490 全绿**；重装后实读 `Book 4 / Shelf 4 / Session 1 / Turn 7 / Card 3 / Version 2 / Note 3`；
   重启后章节（第 4 章 / 第 2 章）与每本书的卡片数保持（`build/screens/v031-shelf-final.png`）。
 - 仍缺：会话删除入口；CloudKit 双机同步；语音；周复盘。
+
+## 2026-12-10 21:50 — v0.4 语音输入（端上优先 + 确认后发送）
+
+- 契约：`Voice/Voice.swift`（可注入识别器、纯状态机、60s/5000 字策略）；Info.plist 增加麦克风/语音识别
+  用途文案与 `ITSAppUsesNonExemptEncryption=NO`。
+- backend：`VoiceCaptureMachine.handle` 全表实现（53 条自有测试，含 59.9/60.0s、Character 截断）。
+- tests：65 条合同测试；合并后 **381 + 227 = 608 全绿**。
+- frontend：`AppleSpeechTranscriber`（zh-CN、端上优先、1101→模型缺失、不落盘/不打印）、录音条
+  （计时 0:00/1:00、部分转写、取消/停止）、在线识别确认、权限「去设置」、确认 sheet（可编辑，
+  `voice.review.send` 才进入 `sendTurn`）、`-screen voice|voiceReview` 演示。
+- 证据：build SUCCEEDED；截图 `build/screens/v04-voice-listening.png`、`v04-voice-review.png`；
+  `grep` 确认 `sendTurn` 仅由输入框 `send()` 调用（其余为演示播种）。
+- 未验证：真机麦克风/权限弹窗与端上模型下载；在线识别真实链路（需 provider Key）；语音播报未做。
