@@ -26,6 +26,9 @@ enum ScreenshotScreen: String {
     case sessionStream
     case cardConfirm
     case cardEdit
+    // Voice capture (SPEC v0.4). Same views as the app; the recogniser is faked.
+    case voice
+    case voiceReview
 }
 
 enum ScreenshotMode {
@@ -86,6 +89,11 @@ final class AppContainer {
     private(set) var coachNotes: any CoachNoteRepository
     let keyStore: any APIKeyStoring
     let catalog: DemoCatalog
+
+    /// Speech recogniser for the session composer. The real one never touches
+    /// the microphone until the reader taps it; the `-screen voice` routes get
+    /// a demo that types a fixed transcript instead.
+    let speech: any SpeechTranscribing
 
     /// Question bank of coach-v1 (110 moves), loaded once from the Core assets.
     let moveLibrary: CoachMoveLibrary
@@ -179,6 +187,16 @@ final class AppContainer {
         self.contextBuilder = ContextBuilder()
         self.catalog = DemoCatalog.bundled()
         self.screenshot = screenshot
+        // Constructing `AppleSpeechTranscriber` only builds an AVAudioEngine:
+        // no authorisation request, no audio session. Launch stays silent.
+        switch screenshot {
+        case .voice:
+            self.speech = DemoSpeechTranscriber(completes: false)
+        case .voiceReview:
+            self.speech = DemoSpeechTranscriber(completes: true)
+        default:
+            self.speech = AppleSpeechTranscriber()
+        }
     }
 
     /// Dev namespace: a development key must never mix with a released one.
@@ -434,6 +452,9 @@ final class AppContainer {
             tab = .read
             await prepareSessionScreenshot()
             await sendTurn("我表哥那次借钱，其实让我有点不舒服。")
+        case .voice, .voiceReview:
+            tab = .read
+            await prepareSessionScreenshot()
         case .cardConfirm:
             await confirmShowcase()
             tab = .archive

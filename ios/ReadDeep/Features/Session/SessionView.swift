@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 
 /// 陪读：goal line → stage capsule → reader input → streamed coach reply →
 /// four-way feedback → finish → card draft.
@@ -14,6 +15,9 @@ struct SessionView: View {
     @State private var showLeaveConfirm = false
     @State private var showScope = false
     @FocusState private var composerFocused: Bool
+    /// Drives the frozen `VoiceCaptureMachine`. Speech never sends on its own:
+    /// the review sheet's 「发送」 reuses `send()` below.
+    @State private var voice = VoiceCaptureModel()
 
     private var book: BookSnapshot { session.book }
     private var chapterIndex: Int {
@@ -55,6 +59,22 @@ struct SessionView: View {
         .sheet(isPresented: $showScope) {
             DataScopeSheet()
         }
+        .sheet(isPresented: reviewBinding) {
+            VoiceReviewSheet(
+                text: Binding(get: { voice.reviewText }, set: { voice.reviewText = $0 }),
+                usedOnDevice: voice.usedOnDevice,
+                elapsed: voice.elapsed,
+                onSend: { sendVoiceReview() },
+                onCancel: { Task { await voice.dismissReview() } }
+            )
+        }
+        .alert("端上模型未安装，改用在线识别？", isPresented: consentBinding) {
+            Button("允许") { Task { await voice.allowOnline() } }
+            Button("取消", role: .cancel) { Task { await voice.denyOnline() } }
+        } message: {
+            Text("这次会把你说的话交给 Apple 的在线识别。装好离线模型后可以完全在本机识别。")
+        }
+        .task { await prepareVoice() }
     }
 
     // MARK: Header
@@ -403,7 +423,50 @@ struct SessionView: View {
                 .transition(.opacity.combined(with: .move(edge: .bottom)))
             }
 
+            if case .requestingPermission = voice.phase {
+                voicePendingRow
+            }
+
+            if voice.phase == .listening {
+                VoiceRecordingBar(
+                    elapsed: voice.elapsed,
+                    maxDuration: voice.policy.maxDuration,
+                    text: voice.text,
+                    usedOnDevice: voice.usedOnDevice,
+                    onStop: { Task { await voice.stop() } },
+                    onCancel: { Task { await voice.cancel() } }
+                )
+            }
+
+            if voice.isMicrophoneDenied {
+                VoicePermissionHint {
+                    openSystemSettings()
+                }
+            }
+
             HStack(alignment: .bottom, spacing: 9) {
+                Button {
+                    RDHaptic.tap()
+                    Task {
+                        if voice.phase == .listening {
+                            await voice.stop()
+                        } else {
+                            await voice.start()
+                        }
+                    }
+                } label: {
+                    RDIcon(name: .mic, size: 18, lineWidth: 1.7)
+                        .foregroundStyle(voice.isCapturing ? RDColor.onAccent : RDColor.muted)
+                        .frame(width: 46, height: 46)
+                        .background(
+                            voice.isCapturing ? RDColor.accent : RDColor.line.opacity(0.4),
+                            in: Circle()
+                        )
+                }
+                .buttonStyle(RDPressStyle())
+                .accessibilityLabel(voice.isCapturing ? "停止语音输入" : "用说的")
+                .accessibilityIdentifier("session.mic")
+
                 HStack(alignment: .bottom, spacing: 6) {
                     TextField("用你自己的话讲…", text: $input, axis: .vertical)
                         .font(RDFont.sans(16, weight: .regular, relativeTo: .body))
@@ -452,7 +515,7 @@ struct SessionView: View {
     }
 
     private var canShowChips: Bool {
-        guard !app.isThinking, !composerFocused else { return false }
+        guard !app.isThinking, !composerFocused, !voice.isCapturing else { return false }
         return app.sessionTurns.last?.role == .assistant
     }
 
@@ -475,6 +538,82 @@ struct SessionView: View {
                 .contentShape(Rectangle())
         }
         .buttonStyle(RDPressStyle())
+    }
+
+    // MARK: Voice capture (SPEC v0.4 §4)
+
+    private var reviewBinding: Binding<Bool> {
+        Binding(
+            get: { voice.isReviewPresented },
+            set: { presented in
+                guard !presented else { return }
+                Task { await voice.dismissReview() }
+            }
+        )
+    }
+
+    private var consentBinding: Binding<Bool> {
+        Binding(get: { voice.isConsentPresented }, set: { _ in })
+    }
+
+    private var voicePendingRow: some View {
+        HStack(spacing: 10) {
+            ProgressView()
+                .tint(RDColor.muted)
+            Text("等系统确认麦克风权限…")
+                .font(RDFont.uiSmall)
+                .foregroundStyle(RDColor.muted)
+            Spacer(minLength: 0)
+        }
+        .padding(.horizontal, 16)
+        .frame(height: 36)
+        .accessibilityIdentifier("voice.requesting")
+    }
+
+    /// Injects the recogniser (real or demo) and, on the screenshot routes,
+    /// starts capture so the state machine is visible without a tap.
+    private func prepareVoice() async {
+        voice.attach(app.speech)
+        voice.onFailure = { error in
+            app.showToast(Self.toastText(for: error))
+        }
+        voice.onAnnounce = { message in
+            app.showToast(message)
+        }
+        guard app.screenshot == .voice || app.screenshot == .voiceReview else { return }
+        await voice.start()
+    }
+
+    /// The review sheet's 「发送」: reuses the composer's single send path, so
+    /// `app.sendTurn` still has exactly one call site in this view.
+    private func sendVoiceReview() {
+        Task {
+            guard let text = await voice.takeReviewText() else { return }
+            input = text
+            send()
+        }
+    }
+
+    private func openSystemSettings() {
+        guard let url = URL(string: UIApplication.openSettingsURLString) else { return }
+        UIApplication.shared.open(url)
+    }
+
+    private static func toastText(for error: VoiceError) -> String {
+        switch error {
+        case .permissionDenied:
+            "麦克风或语音识别没有授权，可以点「去设置」打开，也可以直接打字。"
+        case .unsupportedDevice(let reason):
+            reason
+        case .onDeviceModelMissing:
+            "端上模型还没装好，这次没听清。可以继续打字，或者下次改用在线识别。"
+        case .recognitionFailed(let reason):
+            reason
+        case .tooLong(let seconds):
+            "超过 \(Int(seconds)) 秒了，先把这段发出去吧。"
+        case .cancelled:
+            "这次语音取消了。"
+        }
     }
 
     private func send() {
