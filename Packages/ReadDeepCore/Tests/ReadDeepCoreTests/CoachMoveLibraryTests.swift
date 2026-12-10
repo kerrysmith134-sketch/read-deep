@@ -66,7 +66,7 @@ struct CoachMoveLibraryTests {
         #expect(Set(ids).count == ids.count)
     }
 
-    @Test("every genre has 15 moves")
+    @Test("every genre contributes 15 moves plus the 20 universal ones")
     func countPerGenre() {
         let library = CoachMoveLibrary.builtIn()
         for genre in GenreProfile.allCases {
