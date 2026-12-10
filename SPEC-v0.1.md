@@ -184,6 +184,8 @@ xcrun simctl io 278C8585-8633-4061-B856-9F7CC235C5C0 screenshot build/screens/la
 ### 3.6 `CoachMoveLibrary`
 
 - `builtIn()`：解码 `CoachMoveAssets.json`（110 条）。解码失败 → 空库（不 crash），但测试会断言 110。
+  资产由 `scripts/generate_coach_assets.rb` 生成，数学的 `genre` 已在生成时由 `math` 归一化为 `mathematics`，
+  实现侧只需与 `GenreProfile.rawValue` 直接比较，不要再加别名。
 - `candidates(for:stage:limit:)` 过滤规则（全部满足）：
   - `move.stage == stage.rawValue`；
   - `move.genre == "any" || move.genre == profile.genre.rawValue`；

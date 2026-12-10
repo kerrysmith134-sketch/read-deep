@@ -19,10 +19,15 @@ OUT = File.join(ROOT, 'Packages', 'ReadDeepCore', 'Sources', 'ReadDeepCore', 'Ge
 bank = YAML.load_file(SRC)
 entries = bank.fetch('entries')
 
+# The question bank uses the short label "math"; the Swift contract uses
+# GenreProfile.mathematics. Normalise here so the shipped asset and the
+# filters in CoachMoveLibrary agree (SPEC §3.6).
+GENRE_ALIASES = { 'math' => 'mathematics' }.freeze
+
 moves = entries.map do |e|
   {
     'id' => e.fetch('id'),
-    'genre' => e['genre'] || 'any',
+    'genre' => GENRE_ALIASES.fetch(e['genre'], e['genre'] || 'any'),
     'subgenre' => e['subgenre'],
     'mode' => e['mode'],
     'stage' => e.fetch('stage'),
