@@ -99,3 +99,19 @@
 - 测试：**391 + 227 = 618 全绿**；build 成功；App 启动无崩溃。
 - 仍缺（需 Apple Developer 团队）：容器/团队配置、`ReadDeepStore` 的 CloudKit 容器模式、
   Production schema 部署、真机双机同步/冲突/删除验收。
+
+## 2026-12-11 01:10 — QA 全链路复测 + P1/P2 修复
+
+- **测试**（模拟器 iPhone 17 / iOS 27）：Core 618 全绿；构建成功；
+  10 条 XCUITest（8 功能 + 2 无障碍审计）中功能 8/8 通过（设置页大改后整套重跑仍 8/8）。
+- **修复**（并行，未 commit）：
+  1. 引导完成、provider/model/偏好开关持久化（`AppSettings`，UserDefaults），重启后 BYOK Key 可用；
+  2. 编辑卡片只把真正变化的字段标「你改过的」；
+  3. `RDFont.sans` 全部改为系统 text style（零 `.system(size:)`），书架/陪读/书目页在 AX 字号自适应；
+  4. Tab 栏 inset 移入 NavigationStack，底部内容不再被遮；Tab 标签封顶 accessibility1；
+  5. 设置页 AX 纵向重排 + 44pt 命中区；供应商可读 label；内存态 Key 按钮「仅本次」；
+  6. CardEditView 字段 identifier；档案标题 3 行；AVAudioSession 移出主线程；verify.sh 等 6s。
+- **证据**：`docs/qa/REPORT-2026-12-10.md`，截图 `build/screens/final/`、`final-ax5/`、`final-dark/`、
+  `fix-dt/`、`fix-settings-ax5/`。
+- **未决**：清空数据仍不删会话/轮次（需 `SessionRepository` 合同变更）；真实 BYOK/iCloud/真机语音未验。
+- **QA 钩子**：`-resetOnboarding`、`-qaBottom`（与 `-screen`/`-empty` 同类，仅测试用）。
