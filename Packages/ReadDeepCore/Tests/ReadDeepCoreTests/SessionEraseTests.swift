@@ -28,7 +28,7 @@ struct SessionEraseTests {
         let before = try await sessions.turns(in: first)
         #expect(before.count == 2)
 
-        try await sessions.eraseAll()
+        try await sessions.eraseAllSessions()
 
         let erased = try await sessions.session(id: first)
         let erasedTurns = try await sessions.turns(in: first)
@@ -54,7 +54,7 @@ struct SessionEraseTests {
             let before = try await store.turns(in: session.id)
             #expect(before.count == 2)
 
-            try await store.eraseAll()
+            try await store.eraseAllSessions()
 
             let erased = try await store.session(id: session.id)
             let erasedTurns = try await store.turns(in: session.id)

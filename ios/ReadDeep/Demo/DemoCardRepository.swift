@@ -120,6 +120,12 @@ actor DemoCardRepository: CardRepository {
         reviews[cardID]
     }
 
+    func eraseAllCards() async throws {
+        storage.removeAll()
+        order.removeAll()
+        reviews.removeAll()
+    }
+
     func removeAll() {
         storage.removeAll()
         order.removeAll()

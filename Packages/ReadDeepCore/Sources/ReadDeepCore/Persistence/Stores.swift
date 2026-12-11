@@ -248,7 +248,7 @@ public actor ReadDeepStore: ShelfRepository, SessionRepository, CardRepository, 
         }
     }
 
-    public func eraseAll() async throws {
+    public func eraseAllSessions() async throws {
         try withContext { context in
             let sessions: [ReadDeepSession] = try fetch(
                 ReadDeepSession.self,
@@ -408,6 +408,24 @@ public actor ReadDeepStore: ShelfRepository, SessionRepository, CardRepository, 
         try withContext { context -> Void in
             guard let card = try findCard(id: cardID, context: context) else { return }
             card.deletedAt = Date()
+            try save(context)
+        }
+    }
+
+    public func eraseAllCards() async throws {
+        try withContext { context in
+            let cards: [ReadDeepThoughtCard] = try fetch(
+                ReadDeepThoughtCard.self,
+                entity: "ThoughtCard",
+                context: context
+            )
+            for card in cards { context.delete(card) }
+            let reviews: [ReadDeepReviewEvent] = try fetch(
+                ReadDeepReviewEvent.self,
+                entity: "ReviewEvent",
+                context: context
+            )
+            for review in reviews { context.delete(review) }
             try save(context)
         }
     }
@@ -693,7 +711,7 @@ public actor InMemorySessionRepository: SessionRepository {
         sessions[sessionID] = session
     }
 
-    public func eraseAll() async throws {
+    public func eraseAllSessions() async throws {
         sessions.removeAll()
         storedTurns.removeAll()
     }
@@ -814,6 +832,16 @@ public actor InMemoryCardRepository: CardRepository {
 
     public func deleteCard(cardID: UUID) async throws {
         deletedCardIDs.insert(cardID)
+    }
+
+    public func eraseAllCards() async throws {
+        draftsByID.removeAll()
+        draftOrder.removeAll()
+        confirmedByID.removeAll()
+        confirmedOrder.removeAll()
+        versionsByCardID.removeAll()
+        reviews.removeAll()
+        deletedCardIDs.removeAll()
     }
 }
 

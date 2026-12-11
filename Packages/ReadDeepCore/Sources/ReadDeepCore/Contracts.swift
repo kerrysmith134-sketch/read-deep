@@ -883,7 +883,7 @@ public protocol SessionRepository: Sendable {
     /// Updates the one-line goal; nil or blank clears it.
     func setGoal(_ goal: String?, for sessionID: UUID) async throws
     /// Hard-deletes every session and its turns. Used by "delete all data".
-    func eraseAll() async throws
+    func eraseAllSessions() async throws
 }
 
 public protocol CardRepository: Sendable {
@@ -897,6 +897,9 @@ public protocol CardRepository: Sendable {
     func versions(of cardID: UUID) async throws -> [CardVersionSnapshot]
     func review(cardID: UUID, versionID: UUID, stance: ReviewStance, note: String?) async throws
     func deleteCard(cardID: UUID) async throws
+    /// Hard-deletes every card, draft, version and review (no 30-day recovery).
+    /// Used by "delete all data", where a soft delete would keep the text.
+    func eraseAllCards() async throws
 }
 
 public protocol CoachNoteRepository: Sendable {

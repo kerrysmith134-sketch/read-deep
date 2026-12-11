@@ -53,7 +53,7 @@ actor DemoSessionRepository: SessionRepository {
         sessions[sessionID]?.goal = (trimmed?.isEmpty ?? true) ? nil : trimmed
     }
 
-    func eraseAll() async throws {
+    func eraseAllSessions() async throws {
         sessions.removeAll()
         turnsBySession.removeAll()
     }
