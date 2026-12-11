@@ -55,6 +55,8 @@ struct SettingsView: View {
                         RDDivider(inset: 58)
                         exportRow
                         RDDivider(inset: 58)
+                        exportJSONRow
+                        RDDivider(inset: 58)
                         NavigationLink {
                             PrivacyView()
                         } label: {
@@ -653,6 +655,38 @@ struct SettingsView: View {
                 settingsRow(
                     icon: .share,
                     title: "导出我的数据",
+                    detail: "正在准备文件…"
+                ) {
+                    EmptyView()
+                }
+                .opacity(0.5)
+            }
+        }
+    }
+
+    private var exportJSONRow: some View {
+        Group {
+            if let url = app.exportJSONURL {
+                ShareLink(
+                    item: url,
+                    subject: Text("读透导出（JSON）"),
+                    message: Text("结构化思考卡，便于备份或迁移")
+                ) {
+                    settingsRow(
+                        icon: .archive,
+                        title: "导出 JSON",
+                        detail: "结构化数据，备份/迁移用"
+                    ) {
+                        RDIcon(name: .chevronRight, size: 13, lineWidth: 1.7)
+                            .foregroundStyle(RDColor.faint)
+                    }
+                }
+                .buttonStyle(RDPressStyle(scale: 0.997))
+                .accessibilityIdentifier("settings.exportJSON")
+            } else {
+                settingsRow(
+                    icon: .archive,
+                    title: "导出 JSON",
                     detail: "正在准备文件…"
                 ) {
                     EmptyView()

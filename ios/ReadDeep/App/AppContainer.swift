@@ -211,6 +211,9 @@ final class AppContainer {
     private(set) var cardMeta: [UUID: DemoCardMeta] = [:]
     private(set) var versionsByCard: [UUID: [CardVersionSnapshot]] = [:]
     private(set) var exportURL: URL?
+    private(set) var exportJSONURL: URL?
+    private let exportService = ExportService()
+
     private(set) var syncStatus: SyncStatus = .unknown
 
     // MARK: Chrome state
@@ -641,13 +644,24 @@ final class AppContainer {
     }
 
     private func writeExportFile() {
-        let markdown = renderExportMarkdown()
-        let url = FileManager.default.temporaryDirectory.appendingPathComponent("读透-导出.md")
+        let document = exportDocument()
+
+        let markdownURL = FileManager.default.temporaryDirectory
+            .appendingPathComponent("读透-导出.md")
         do {
-            try markdown.write(to: url, atomically: true, encoding: .utf8)
-            exportURL = url
+            try exportService.markdown(document).write(to: markdownURL, atomically: true, encoding: .utf8)
+            exportURL = markdownURL
         } catch {
             exportURL = nil
+        }
+
+        let jsonURL = FileManager.default.temporaryDirectory
+            .appendingPathComponent("读透-导出.json")
+        do {
+            try exportService.jsonData(document).write(to: jsonURL, options: .atomic)
+            exportJSONURL = jsonURL
+        } catch {
+            exportJSONURL = nil
         }
     }
 
@@ -1293,62 +1307,31 @@ final class AppContainer {
     // MARK: Export
 
     func renderExportMarkdown() -> String {
-        var lines: [String] = []
-        lines.append("# 读透 · 思考卡导出")
-        lines.append("")
-        lines.append("导出时间：\(RDDate.short(.now))")
-        lines.append("")
+        exportService.markdown(exportDocument())
+    }
 
-        lines.append("## 已确认 · \(confirmedCards.count) 张")
-        lines.append("")
-        if confirmedCards.isEmpty {
-            lines.append("还没有确认入档的思考卡。")
-            lines.append("")
-        }
-        for card in confirmedCards {
+    /// Bridges app-side metadata (book/chapter/provenance/stance) into the pure
+    /// Core formatter, so the export rules themselves are unit-tested.
+    private func exportDocument() -> ExportDocument {
+        func entry(_ card: CardSnapshot) -> CardExportEntry {
             let meta = meta(for: card.id)
-            lines.append("### \(card.displayTitle)")
-            lines.append("")
-            lines.append("- 书：\(meta.bookTitle.isEmpty ? "未关联" : meta.bookTitle)")
-            if !meta.chapterTitle.isEmpty { lines.append("- 章节：\(meta.chapterTitle)") }
-            lines.append("- 版本：第 \(card.version) 版")
-            for key in CardFieldKey.allCases {
-                let value = card.value(for: key).trimmingCharacters(in: .whitespacesAndNewlines)
-                guard !value.isEmpty else { continue }
-                lines.append("")
-                lines.append("**\(key.label)**（\(meta.sources[key]?.rawValue ?? "你的原话")）")
-                lines.append("")
-                lines.append(value)
+            var labels: [CardFieldKey: String] = [:]
+            for (key, value) in meta.sources {
+                labels[key] = value.rawValue
             }
-            if let stance = meta.stance {
-                lines.append("")
-                lines.append("- 现在怎么看：\(stance.displayName)")
-            }
-            lines.append("")
-            lines.append("---")
-            lines.append("")
+            return CardExportEntry(
+                card: card,
+                bookTitle: meta.bookTitle,
+                chapterTitle: meta.chapterTitle,
+                sourceLabels: labels,
+                stance: meta.stance
+            )
         }
-
-        if !drafts.isEmpty {
-            lines.append("## 未入档草稿 · \(drafts.count) 张")
-            lines.append("")
-            for draft in drafts {
-                let meta = meta(for: draft.id)
-                lines.append("- \(draft.displayTitle)（\(meta.bookTitle.isEmpty ? "未关联" : meta.bookTitle)）")
-            }
-            lines.append("")
-        }
-
-        if !notes.isEmpty {
-            lines.append("## 陪读偏好")
-            lines.append("")
-            for note in notes {
-                lines.append("- \(note.enabled ? "开启" : "关闭")：\(note.text)")
-            }
-            lines.append("")
-        }
-
-        lines.append("> 这份导出只包含你自己写下的文字。AI 只整理，没有改你的意思。")
-        return lines.joined(separator: "\n")
+        return ExportDocument(
+            confirmed: confirmedCards.map(entry),
+            drafts: drafts.map(entry),
+            notes: notes,
+            exportedAtLabel: RDDate.short(.now)
+        )
     }
 }

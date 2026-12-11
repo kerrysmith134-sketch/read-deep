@@ -133,3 +133,12 @@
 - 证据：seeded 4/3/2 → cleared 全 0（含 ReviewEvent）→ relaunch 仍全 0；
   `build/screens/v05-cleared-relaunch.png`。
 - 测试：**395 + 227 = 622 全绿**；build SUCCEEDED；build-for-testing SUCCEEDED。
+
+## 2026-12-11 16:35 — 导出 Core 化 + BYOK 传输层本地集成测试
+
+- `ExportService`（Core，纯格式化）：Markdown/JSON、字段来源、书/章节、版本、四态、偏好、草稿、
+  标题回退；11 条测试。App 的 `renderExportMarkdown` 改为组装 `ExportDocument`，
+  设置页新增「导出 JSON」。
+- `URLSessionTransport` 用 `URLProtocol` 打桩跑真实 URLSession 路径（状态/字节/错误），3 条测试。
+- 证据：**409 + 227 = 636 全绿**；build SUCCEEDED；模拟器 `tmp/读透-导出.md`（2 确认卡、1 草稿、
+  3 偏好）与 `.json`（schemaVersion=1）实读通过。
