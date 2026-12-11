@@ -37,9 +37,12 @@ ui() {
   xcrun simctl install "$DEVICE" "$DERIVED/Build/Products/Debug-iphonesimulator/ReadDeep.app"
   xcrun simctl terminate "$DEVICE" com.readdeep.app 2>/dev/null || true
   xcrun simctl launch "$DEVICE" com.readdeep.app >/dev/null
-  sleep 3
+  # Give the first frame time to settle; 3 s could catch the launch screen.
+  sleep 6
   xcrun simctl io "$DEVICE" screenshot "$SCREENS/launch.png" >/dev/null
   echo "screenshot: $SCREENS/launch.png"
+  # Note: a manual `-screen voiceReview` launch needs ~12 s to reach the
+  # confirmation sheet; a shorter wait screenshots "正在听" instead.
 }
 
 case "${1:-all}" in

@@ -43,8 +43,7 @@ struct RDButton: View {
                 }
             }
             .foregroundStyle(kind == .primary ? RDColor.inkButtonLabel : RDColor.ink)
-            .frame(maxWidth: .infinity)
-            .frame(height: 56)
+            .frame(maxWidth: .infinity, minHeight: 56)
             .background {
                 RoundedRectangle(cornerRadius: 18, style: .continuous)
                     .fill(kind == .primary ? RDColor.inkButton : RDColor.surface)
@@ -105,7 +104,7 @@ struct RDChip: View {
                 .font(RDFont.uiSmallMedium)
                 .foregroundStyle(labelColor)
                 .padding(.horizontal, 14)
-                .frame(height: 36)
+                .frame(minHeight: 36)
                 .background {
                     Capsule(style: .continuous)
                         .fill(selected ? RDColor.ink : (accent ? RDColor.accentSoft : RDColor.surface))
@@ -235,6 +234,9 @@ struct RDSeal: View {
             .overlay {
                 Circle().strokeBorder(RDColor.accent.opacity(0.20), lineWidth: 0.8)
             }
+            // A decorative glyph inside a fixed circle: scaling it would clip
+            // the 透. Keep it on the default ramp so it stays a marker.
+            .dynamicTypeSize(.large)
             .accessibilityHidden(true)
     }
 }
@@ -275,19 +277,37 @@ struct RDDivider: View {
 struct RDSectionHeader: View {
     let title: String
     var detail: String? = nil
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
-        HStack(alignment: .firstTextBaseline) {
-            RDText.Kicker(text: title)
-            Spacer(minLength: 12)
-            if let detail {
-                Text(detail)
-                    .font(RDFont.uiTiny)
-                    .tracking(0.6)
-                    .foregroundStyle(RDColor.faint)
+        Group {
+            if typeSize.isAccessibilitySize {
+                VStack(alignment: .leading, spacing: 4) {
+                    RDText.Kicker(text: title)
+                    if let detail {
+                        detailText(detail)
+                    }
+                }
+            } else {
+                HStack(alignment: .firstTextBaseline) {
+                    RDText.Kicker(text: title)
+                    Spacer(minLength: 12)
+                    if let detail {
+                        detailText(detail)
+                    }
+                }
             }
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.bottom, 10)
+    }
+
+    private func detailText(_ text: String) -> some View {
+        Text(text)
+            .font(RDFont.uiTiny)
+            .tracking(0.6)
+            .foregroundStyle(RDColor.faint)
+            .fixedSize(horizontal: false, vertical: true)
     }
 }
 
@@ -368,7 +388,7 @@ struct RDSearchField: View {
             }
         }
         .padding(.horizontal, 14)
-        .frame(height: 50)
+        .frame(minHeight: 50)
         .background(RDColor.surface, in: RoundedRectangle(cornerRadius: 15, style: .continuous))
         .overlay {
             RoundedRectangle(cornerRadius: 15, style: .continuous)
@@ -397,13 +417,22 @@ struct RDSheetHeader: View {
                 Text(title)
                     .font(RDFont.serif(19, relativeTo: .headline))
                     .foregroundStyle(RDColor.ink)
+                    .multilineTextAlignment(.center)
+                    .lineLimit(2)
+                    .fixedSize(horizontal: false, vertical: true)
+                    // A single centered header line would slide under the
+                    // close/trailing controls at accessibility sizes.
+                    .dynamicTypeSize(...DynamicTypeSize.accessibility3)
                 if let subtitle {
                     Text(subtitle)
                         .font(RDFont.uiTiny)
                         .tracking(0.6)
                         .foregroundStyle(RDColor.muted)
+                        .multilineTextAlignment(.center)
+                        .fixedSize(horizontal: false, vertical: true)
                 }
             }
+            .padding(.horizontal, 52)
             .frame(maxWidth: .infinity)
 
             HStack {
@@ -551,6 +580,11 @@ struct RDTabBar: View {
                 Text(label)
                     .font(RDFont.tab)
                     .tracking(0.5)
+                    .lineLimit(1)
+                    // Icons stay at 22pt, so letting the labels grow to AX5 just
+                    // made the bar ~20% of the screen. Cap them; the bar's
+                    // structure and icon positions are unchanged.
+                    .dynamicTypeSize(...DynamicTypeSize.accessibility1)
             }
             .foregroundStyle(active ? RDColor.accent : RDColor.muted)
             .frame(maxWidth: .infinity)

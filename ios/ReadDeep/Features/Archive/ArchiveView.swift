@@ -119,7 +119,7 @@ struct ArchiveView: View {
                                     .font(RDFont.serif(16, relativeTo: .body))
                                     .lineSpacing(3)
                                     .foregroundStyle(RDColor.ink)
-                                    .lineLimit(2)
+                                    .lineLimit(3)
                                     .multilineTextAlignment(.leading)
                                 Text("\(meta.bookTitle) · \(meta.chapterTitle)")
                                     .font(RDFont.uiTiny)
@@ -209,7 +209,7 @@ struct ArchiveView: View {
                     .lineSpacing(4)
                     .foregroundStyle(RDColor.ink)
                     .multilineTextAlignment(.leading)
-                    .lineLimit(2)
+                    .lineLimit(3)
 
                 if !card.judgment.isEmpty,
                    card.judgment != card.displayTitle {

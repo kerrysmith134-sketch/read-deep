@@ -3,6 +3,7 @@ import SwiftUI
 struct BookDetailView: View {
     @Environment(AppContainer.self) private var app
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     let bookID: UUID
 
@@ -111,42 +112,76 @@ struct BookDetailView: View {
     }
 
     private func bookHead(_ book: BookSnapshot) -> some View {
-        HStack(alignment: .top, spacing: 18) {
-            RDCover(title: book.title, tone: .forTitle(book.title), width: 88)
-
-            VStack(alignment: .leading, spacing: 6) {
-                HStack(spacing: 8) {
-                    if let entry {
-                        RDStatusPill(status: entry.status)
-                    }
-                    RDPill(
-                        text: book.genre.displayName,
-                        tint: RDColor.inkSecondary,
-                        soft: RDColor.line.opacity(0.45)
-                    )
+        Group {
+            if typeSize.isAccessibilitySize {
+                VStack(alignment: .leading, spacing: 16) {
+                    RDCover(title: book.title, tone: .forTitle(book.title), width: 72)
+                    titleBlock(book)
                 }
-                .padding(.bottom, 2)
-
-                Text(book.title)
-                    .font(RDFont.serif(28, relativeTo: .title))
-                    .tracking(0.5)
-                    .foregroundStyle(RDColor.ink)
-                    .fixedSize(horizontal: false, vertical: true)
-
-                Text(book.author.isEmpty ? "佚名" : book.author)
-                    .font(RDFont.uiSmall)
-                    .foregroundStyle(RDColor.muted)
-
-                if let subgenre = book.subgenre {
-                    Text(subgenre)
-                        .font(RDFont.uiTiny)
-                        .tracking(0.5)
-                        .foregroundStyle(RDColor.faint)
-                        .padding(.top, 2)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            } else {
+                HStack(alignment: .top, spacing: 18) {
+                    RDCover(title: book.title, tone: .forTitle(book.title), width: 88)
+                    titleBlock(book)
+                    Spacer(minLength: 0)
                 }
             }
-            Spacer(minLength: 0)
         }
+    }
+
+    private func titleBlock(_ book: BookSnapshot) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            statusPills(book)
+                .padding(.bottom, 2)
+
+            Text(book.title)
+                .font(RDFont.serif(28, relativeTo: .title))
+                .tracking(0.5)
+                .foregroundStyle(RDColor.ink)
+                .fixedSize(horizontal: false, vertical: true)
+
+            Text(book.author.isEmpty ? "佚名" : book.author)
+                .font(RDFont.uiSmall)
+                .foregroundStyle(RDColor.muted)
+                .fixedSize(horizontal: false, vertical: true)
+
+            if let subgenre = book.subgenre {
+                Text(subgenre)
+                    .font(RDFont.uiTiny)
+                    .tracking(0.5)
+                    .foregroundStyle(RDColor.faint)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(.top, 2)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    @ViewBuilder
+    private func statusPills(_ book: BookSnapshot) -> some View {
+        if typeSize.isAccessibilitySize {
+            VStack(alignment: .leading, spacing: 6) {
+                if let entry {
+                    RDStatusPill(status: entry.status)
+                }
+                genrePill(book)
+            }
+        } else {
+            HStack(spacing: 8) {
+                if let entry {
+                    RDStatusPill(status: entry.status)
+                }
+                genrePill(book)
+            }
+        }
+    }
+
+    private func genrePill(_ book: BookSnapshot) -> some View {
+        RDPill(
+            text: book.genre.displayName,
+            tint: RDColor.inkSecondary,
+            soft: RDColor.line.opacity(0.45)
+        )
     }
 
     // MARK: Status
@@ -162,7 +197,7 @@ struct BookDetailView: View {
                         .font(RDFont.uiSmallMedium)
                         .foregroundStyle(entry.status == status ? RDColor.inkButtonLabel : RDColor.inkSecondary)
                         .frame(maxWidth: .infinity)
-                        .frame(height: 34)
+                        .frame(minHeight: 34)
                         .background {
                             RoundedRectangle(cornerRadius: 9, style: .continuous)
                                 .fill(entry.status == status ? RDColor.ink : Color.clear)
@@ -201,61 +236,100 @@ struct BookDetailView: View {
         let total = DemoChapters.total(for: book)
         let chapter = entry.progressChapter
         return VStack(alignment: .leading, spacing: 14) {
-            HStack(alignment: .firstTextBaseline) {
-                Text("进度")
-                    .font(RDFont.uiTiny)
-                    .tracking(1.2)
-                    .foregroundStyle(RDColor.muted)
-                Spacer()
-                Text("第 \(chapter + 1) 章 / 共 \(total) 章")
-                    .font(RDFont.uiTiny)
-                    .tracking(0.5)
-                    .foregroundStyle(RDColor.faint)
-            }
+            progressHeader(chapter: chapter, total: total)
 
             Text(DemoChapters.title(for: book, chapterIndex: chapter))
                 .font(RDFont.serif(22, relativeTo: .title3))
                 .foregroundStyle(RDColor.ink)
+                .fixedSize(horizontal: false, vertical: true)
 
             RDProgressDashes(total: total, filled: chapter + 1, height: 3)
 
             if entry.status == .reading {
-                HStack(spacing: 10) {
-                    Button {
-                        RDHaptic.tap()
-                        Task { await app.advanceChapter(entry) }
-                    } label: {
-                        HStack(spacing: 6) {
-                            Text("读完本章")
-                                .font(RDFont.uiSmallMedium)
-                            RDIcon(name: .arrowRight, size: 12, lineWidth: 1.8)
-                        }
-                        .foregroundStyle(RDColor.accent)
-                        .frame(minHeight: 44)
-                        .contentShape(Rectangle())
-                    }
-                    .accessibilityIdentifier("book.advanceChapter")
-
-                    Spacer()
-
-                    Button {
-                        RDHaptic.tap()
-                        Task { await app.markFinished(entry) }
-                    } label: {
-                        Text("标为读完")
-                            .font(RDFont.uiSmall)
-                            .foregroundStyle(RDColor.muted)
-                            .frame(minHeight: 44)
-                            .contentShape(Rectangle())
-                    }
-                    .accessibilityIdentifier("book.markFinished")
-                }
+                progressActions(entry)
             }
         }
         .padding(18)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(RDColor.surface, in: RoundedRectangle(cornerRadius: RDRadius.lg, style: .continuous))
         .rdShadow()
+    }
+
+    @ViewBuilder
+    private func progressHeader(chapter: Int, total: Int) -> some View {
+        let caption = "第 \(chapter + 1) 章 / 共 \(total) 章"
+        if typeSize.isAccessibilitySize {
+            VStack(alignment: .leading, spacing: 4) {
+                Text("进度")
+                    .font(RDFont.uiTiny)
+                    .tracking(1.2)
+                    .foregroundStyle(RDColor.muted)
+                Text(caption)
+                    .font(RDFont.uiTiny)
+                    .tracking(0.5)
+                    .foregroundStyle(RDColor.faint)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+        } else {
+            HStack(alignment: .firstTextBaseline) {
+                Text("进度")
+                    .font(RDFont.uiTiny)
+                    .tracking(1.2)
+                    .foregroundStyle(RDColor.muted)
+                Spacer()
+                Text(caption)
+                    .font(RDFont.uiTiny)
+                    .tracking(0.5)
+                    .foregroundStyle(RDColor.faint)
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func progressActions(_ entry: ShelfEntrySnapshot) -> some View {
+        if typeSize.isAccessibilitySize {
+            VStack(alignment: .leading, spacing: 0) {
+                advanceChapterButton(entry)
+                markFinishedButton(entry)
+            }
+        } else {
+            HStack(spacing: 10) {
+                advanceChapterButton(entry)
+                Spacer()
+                markFinishedButton(entry)
+            }
+        }
+    }
+
+    private func advanceChapterButton(_ entry: ShelfEntrySnapshot) -> some View {
+        Button {
+            RDHaptic.tap()
+            Task { await app.advanceChapter(entry) }
+        } label: {
+            HStack(spacing: 6) {
+                Text("读完本章")
+                    .font(RDFont.uiSmallMedium)
+                RDIcon(name: .arrowRight, size: 12, lineWidth: 1.8)
+            }
+            .foregroundStyle(RDColor.accent)
+            .frame(minHeight: 44)
+            .contentShape(Rectangle())
+        }
+        .accessibilityIdentifier("book.advanceChapter")
+    }
+
+    private func markFinishedButton(_ entry: ShelfEntrySnapshot) -> some View {
+        Button {
+            RDHaptic.tap()
+            Task { await app.markFinished(entry) }
+        } label: {
+            Text("标为读完")
+                .font(RDFont.uiSmall)
+                .foregroundStyle(RDColor.muted)
+                .frame(minHeight: 44)
+                .contentShape(Rectangle())
+        }
+        .accessibilityIdentifier("book.markFinished")
     }
 
     // MARK: Actions
@@ -280,17 +354,16 @@ struct BookDetailView: View {
             Text("把它加进想读，或者直接从在读开始。")
                 .font(RDFont.uiSmall)
                 .foregroundStyle(RDColor.muted)
-            HStack(spacing: 10) {
-                RDButton(title: "加入想读", kind: .secondary, icon: .plus) {
-                    Task { _ = await app.addBook(book, status: .wantToRead) }
-                }
-                RDButton(title: "开始读", icon: .arrowRight) {
-                    Task {
-                        let outcome = await app.addBook(book, status: .reading)
-                        if outcome == .readingLimitReached {
-                            RDHaptic.warning()
-                            limitMessage = "你已经有 2 本在读。先把其中一本移到想读或读完，再把这本标为在读。"
-                        }
+            Group {
+                if typeSize.isAccessibilitySize {
+                    VStack(spacing: 10) {
+                        addToWantToReadButton(book)
+                        startReadingButton(book)
+                    }
+                } else {
+                    HStack(spacing: 10) {
+                        addToWantToReadButton(book)
+                        startReadingButton(book)
                     }
                 }
             }
@@ -298,6 +371,24 @@ struct BookDetailView: View {
         .padding(18)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(RDColor.surface, in: RoundedRectangle(cornerRadius: RDRadius.lg, style: .continuous))
+    }
+
+    private func addToWantToReadButton(_ book: BookSnapshot) -> some View {
+        RDButton(title: "加入想读", kind: .secondary, icon: .plus) {
+            Task { _ = await app.addBook(book, status: .wantToRead) }
+        }
+    }
+
+    private func startReadingButton(_ book: BookSnapshot) -> some View {
+        RDButton(title: "开始读", icon: .arrowRight) {
+            Task {
+                let outcome = await app.addBook(book, status: .reading)
+                if outcome == .readingLimitReached {
+                    RDHaptic.warning()
+                    limitMessage = "你已经有 2 本在读。先把其中一本移到想读或读完，再把这本标为在读。"
+                }
+            }
+        }
     }
 
     // MARK: Cards
@@ -323,30 +414,7 @@ struct BookDetailView: View {
             } else {
                 VStack(spacing: 0) {
                     ForEach(cards) { card in
-                        Button {
-                            app.readPath.append(.card(card.id))
-                        } label: {
-                            HStack(alignment: .top, spacing: 12) {
-                                VStack(alignment: .leading, spacing: 4) {
-                                    Text(card.displayTitle)
-                                        .font(RDFont.serif(16, relativeTo: .body))
-                                        .lineSpacing(3)
-                                        .foregroundStyle(RDColor.ink)
-                                        .lineLimit(2)
-                                        .multilineTextAlignment(.leading)
-                                    Text("\(app.meta(for: card.id).chapterTitle) · \(RDDate.short(app.meta(for: card.id).createdAt))")
-                                        .font(RDFont.uiTiny)
-                                        .foregroundStyle(RDColor.faint)
-                                }
-                                Spacer(minLength: 6)
-                                if let stance = app.meta(for: card.id).stance {
-                                    RDStancePill(stance: stance)
-                                }
-                            }
-                            .padding(.vertical, 12)
-                            .contentShape(Rectangle())
-                        }
-                        .buttonStyle(RDPressStyle(scale: 0.995))
+                        cardRow(card)
 
                         if card.id != cards.last?.id {
                             RDDivider()
@@ -358,6 +426,56 @@ struct BookDetailView: View {
     }
 
     // MARK: Remove
+
+    private func cardRow(_ card: CardSnapshot) -> some View {
+        Button {
+            app.readPath.append(.card(card.id))
+        } label: {
+            Group {
+                if typeSize.isAccessibilitySize {
+                    VStack(alignment: .leading, spacing: 8) {
+                        cardText(card)
+                        stancePill(card)
+                    }
+                } else {
+                    HStack(alignment: .top, spacing: 12) {
+                        cardText(card)
+                        Spacer(minLength: 6)
+                        stancePill(card)
+                    }
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.vertical, 12)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(RDPressStyle(scale: 0.995))
+    }
+
+    private func cardText(_ card: CardSnapshot) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text(card.displayTitle)
+                .font(RDFont.serif(16, relativeTo: .body))
+                .lineSpacing(3)
+                .foregroundStyle(RDColor.ink)
+                .lineLimit(3)
+                .multilineTextAlignment(.leading)
+                .fixedSize(horizontal: false, vertical: true)
+            Text("\(app.meta(for: card.id).chapterTitle) · \(RDDate.short(app.meta(for: card.id).createdAt))")
+                .font(RDFont.uiTiny)
+                .foregroundStyle(RDColor.faint)
+                .lineLimit(2)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    @ViewBuilder
+    private func stancePill(_ card: CardSnapshot) -> some View {
+        if let stance = app.meta(for: card.id).stance {
+            RDStancePill(stance: stance)
+        }
+    }
 
     private var removeRow: some View {
         HStack {

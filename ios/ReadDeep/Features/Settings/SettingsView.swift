@@ -2,9 +2,15 @@ import SwiftUI
 
 struct SettingsView: View {
     @Environment(AppContainer.self) private var app
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     @State private var keyInput = ""
     @State private var showDeleteConfirm = false
+
+    /// Accessibility sizes get the stacked row: kicker on its own line, then
+    /// the value/control full width underneath. Below that the rows keep the
+    /// horizontal rhythm exactly as drawn.
+    private var isAX: Bool { typeSize.isAccessibilitySize }
 
     var body: some View {
         ScrollView {
@@ -70,19 +76,22 @@ struct SettingsView: View {
                             RDHaptic.warning()
                             showDeleteConfirm = true
                         } label: {
-                            HStack(spacing: 12) {
+                            HStack(alignment: isAX ? .top : .center, spacing: 12) {
                                 rowIcon(.trash, tint: RDColor.accent)
                                 VStack(alignment: .leading, spacing: 2) {
                                     Text("清空演示数据")
                                         .font(RDFont.uiSmall)
                                         .foregroundStyle(RDColor.accent)
+                                        .fixedSize(horizontal: false, vertical: true)
                                     Text("书架、卡片和草稿都会消失")
                                         .font(RDFont.uiTiny)
                                         .foregroundStyle(RDColor.faint)
+                                        .fixedSize(horizontal: false, vertical: true)
                                 }
                                 Spacer()
                             }
                             .padding(.horizontal, 16)
+                            .padding(.vertical, isAX ? 14 : 0)
                             .frame(minHeight: 62)
                             .contentShape(Rectangle())
                         }
@@ -108,42 +117,21 @@ struct SettingsView: View {
                         .padding(18)
                         .background(RDColor.surface, in: RoundedRectangle(cornerRadius: RDRadius.md, style: .continuous))
 
-                        HStack {
-                            Text("教练方法")
-                                .font(RDFont.uiSmall)
-                                .foregroundStyle(RDColor.ink)
-                            Spacer()
-                            Text("coach-v1 · 演示")
-                                .font(RDFont.uiTiny)
-                                .foregroundStyle(RDColor.faint)
-                        }
-                        .padding(.horizontal, 18)
-                        .frame(minHeight: 54)
-                        .background(RDColor.surface, in: RoundedRectangle(cornerRadius: RDRadius.md, style: .continuous))
-                        .padding(.top, 14)
+                        infoRow(title: "教练方法", value: "coach-v1 · 演示")
+                            .padding(.top, 14)
 
-                        HStack {
-                            Text("版本")
-                                .font(RDFont.uiSmall)
-                                .foregroundStyle(RDColor.ink)
-                            Spacer()
-                            Text("0.2 · Demo")
-                                .font(RDFont.uiTiny)
-                                .foregroundStyle(RDColor.faint)
-                        }
-                        .padding(.horizontal, 18)
-                        .frame(minHeight: 54)
-                        .background(RDColor.surface, in: RoundedRectangle(cornerRadius: RDRadius.md, style: .continuous))
-                        .padding(.top, 10)
+                        infoRow(title: "版本", value: "0.2 · Demo")
+                            .padding(.top, 10)
                     }
                 }
 
-                Text("所有数据只在这台 iPhone 和你的 iCloud 里。演示版不联网，重启后回到初始状态。")
+                Text("书架、卡片和偏好存在这台 iPhone；对话会发给你选择的模型供应商。Key 只存本机。")
                     .font(RDFont.uiTiny)
                     .tracking(0.4)
                     .foregroundStyle(RDColor.faint)
                     .frame(maxWidth: .infinity)
                     .multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
                     .padding(.top, 30)
             }
             .padding(.horizontal, RDSpace.page)
@@ -166,19 +154,43 @@ struct SettingsView: View {
     // MARK: Header
 
     private var header: some View {
-        HStack(alignment: .center) {
-            VStack(alignment: .leading, spacing: 6) {
-                Text("我的")
-                    .font(RDFont.pageTitle)
-                    .tracking(1)
-                    .foregroundStyle(RDColor.ink)
-                Text("本地优先 · 没有账号 · 没有排行榜")
-                    .font(RDFont.uiTiny)
-                    .tracking(0.4)
-                    .foregroundStyle(RDColor.muted)
+        Group {
+            if isAX {
+                // The seal only needs the title's line; giving the tagline the
+                // full column keeps it from orphaning a single character.
+                VStack(alignment: .leading, spacing: 6) {
+                    HStack {
+                        Text("我的")
+                            .font(RDFont.pageTitle)
+                            .tracking(1)
+                            .foregroundStyle(RDColor.ink)
+                        Spacer(minLength: 8)
+                        RDSeal(size: 46)
+                    }
+                    Text("本地优先 · 没有账号 · 没有排行榜")
+                        .font(RDFont.uiTiny)
+                        .tracking(0.4)
+                        .foregroundStyle(RDColor.muted)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+            } else {
+                HStack(alignment: .center) {
+                    VStack(alignment: .leading, spacing: 6) {
+                        Text("我的")
+                            .font(RDFont.pageTitle)
+                            .tracking(1)
+                            .foregroundStyle(RDColor.ink)
+                        Text("本地优先 · 没有账号 · 没有排行榜")
+                            .font(RDFont.uiTiny)
+                            .tracking(0.4)
+                            .foregroundStyle(RDColor.muted)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                    Spacer()
+                    RDSeal(size: 46)
+                }
             }
-            Spacer()
-            RDSeal(size: 46)
         }
         .padding(.top, 8)
         .padding(.bottom, 30)
@@ -196,7 +208,30 @@ struct SettingsView: View {
     // MARK: AI rows
 
     private var providerRow: some View {
-        HStack(spacing: 12) {
+        Group {
+            if isAX {
+                VStack(alignment: .leading, spacing: 6) {
+                    providerIdentity
+                    providerMenu
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+            } else {
+                HStack(spacing: 12) {
+                    providerIdentity
+                    Spacer(minLength: 8)
+                    providerMenu
+                }
+            }
+        }
+        .padding(.horizontal, 16)
+        .padding(.vertical, isAX ? 14 : 0)
+        .frame(minHeight: 62)
+    }
+
+    /// Name + endpoint, read as one element instead of the raw endpoint URL.
+    private var providerIdentity: some View {
+        HStack(alignment: isAX ? .top : .center, spacing: 12) {
             rowIcon(.spark)
             VStack(alignment: .leading, spacing: 2) {
                 Text("供应商")
@@ -205,109 +240,130 @@ struct SettingsView: View {
                 Text(app.currentProvider.baseURL.absoluteString)
                     .font(RDFont.uiTiny)
                     .foregroundStyle(RDColor.faint)
-                    .lineLimit(1)
+                    .lineLimit(isAX ? 3 : 1)
+                    .truncationMode(.middle)
+                    .fixedSize(horizontal: false, vertical: true)
+                    // The URL is for the eye only; reading it aloud is noise.
+                    .accessibilityHidden(true)
             }
-            Spacer(minLength: 8)
-            Menu {
-                ForEach(LLMProviderPresets.all) { provider in
-                    Button {
-                        app.selectProvider(provider)
-                    } label: {
-                        if provider.id == app.selectedProviderID {
-                            Label(provider.displayName, systemImage: "checkmark")
-                        } else {
-                            Text(provider.displayName)
-                        }
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel("供应商，当前 \(app.currentProvider.displayName)")
+        }
+    }
+
+    private var providerMenu: some View {
+        Menu {
+            ForEach(LLMProviderPresets.all) { provider in
+                Button {
+                    app.selectProvider(provider)
+                } label: {
+                    if provider.id == app.selectedProviderID {
+                        Label(provider.displayName, systemImage: "checkmark")
+                    } else {
+                        Text(provider.displayName)
                     }
                 }
-            } label: {
-                HStack(spacing: 5) {
-                    Text(app.currentProvider.displayName)
-                        .font(RDFont.uiSmallMedium)
-                        .foregroundStyle(RDColor.inkSecondary)
-                    RDIcon(name: .chevronDown, size: 12, lineWidth: 1.8)
-                        .foregroundStyle(RDColor.muted)
-                }
-                .frame(minHeight: 44)
             }
-            .accessibilityIdentifier("settings.provider")
-            .accessibilityLabel("选择供应商，当前 \(app.currentProvider.displayName)")
+        } label: {
+            HStack(spacing: 5) {
+                Text(app.currentProvider.displayName)
+                    .font(RDFont.uiSmallMedium)
+                    .foregroundStyle(RDColor.inkSecondary)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.8)
+                RDIcon(name: .chevronDown, size: 12, lineWidth: 1.8)
+                    .foregroundStyle(RDColor.muted)
+            }
+            .frame(maxWidth: isAX ? .infinity : nil, alignment: .leading)
+            .frame(minHeight: 44)
+            .contentShape(Rectangle())
         }
-        .padding(.horizontal, 16)
-        .frame(minHeight: 62)
+        .accessibilityIdentifier("settings.provider")
+        .accessibilityLabel("选择供应商，当前 \(app.currentProvider.displayName)")
     }
 
     private var modelRow: some View {
-        HStack(spacing: 12) {
-            rowIcon(.sliders)
-            Text("模型")
-                .font(RDFont.uiSmall)
-                .foregroundStyle(RDColor.ink)
-            Spacer(minLength: 8)
-            TextField("模型名", text: Binding(
-                get: { app.modelName },
-                set: { app.modelName = $0 }
-            ))
-            .multilineTextAlignment(.trailing)
-            .font(RDFont.sans(12, relativeTo: .footnote))
-            .foregroundStyle(RDColor.inkSecondary)
-            .autocorrectionDisabled()
-            .textInputAutocapitalization(.never)
-            .frame(maxWidth: 190)
-            .accessibilityIdentifier("settings.model")
+        Group {
+            if isAX {
+                VStack(alignment: .leading, spacing: 8) {
+                    HStack(spacing: 12) {
+                        rowIcon(.sliders)
+                        Text("模型")
+                            .font(RDFont.uiSmall)
+                            .foregroundStyle(RDColor.ink)
+                    }
+                    modelField
+                        .padding(.horizontal, 12)
+                        .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                        .background(RDColor.paper, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                        .overlay {
+                            RoundedRectangle(cornerRadius: 10, style: .continuous)
+                                .strokeBorder(RDColor.line, lineWidth: 1)
+                        }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+            } else {
+                HStack(spacing: 12) {
+                    rowIcon(.sliders)
+                    Text("模型")
+                        .font(RDFont.uiSmall)
+                        .foregroundStyle(RDColor.ink)
+                    Spacer(minLength: 8)
+                    modelField
+                        .multilineTextAlignment(.trailing)
+                        .frame(maxWidth: 190)
+                }
+            }
         }
         .padding(.horizontal, 16)
+        .padding(.vertical, isAX ? 14 : 0)
         .frame(minHeight: 62)
     }
 
+    /// The field carries its own 44pt hit area at every size: as a borderless
+    /// TextField its intrinsic height was only the glyphs, which the audit
+    /// flagged as too small. Normal layout centers the same text in a 62pt row.
+    private var modelField: some View {
+        TextField("模型名", text: Binding(
+            get: { app.modelName },
+            set: { app.modelName = $0 }
+        ))
+        .font(RDFont.sans(12, relativeTo: .footnote))
+        .foregroundStyle(RDColor.inkSecondary)
+        .autocorrectionDisabled()
+        .textInputAutocapitalization(.never)
+        .lineLimit(1)
+        .frame(minHeight: 44)
+        .accessibilityIdentifier("settings.model")
+    }
+
+    /// A memory-only key must not claim to be saved: the status line already
+    /// says "仅本次运行有效（内存）", so the button agrees instead of fighting it.
+    private var saveKeyTitle: String {
+        switch app.keyStatus {
+        case .missing: "保存"
+        case .keychain: "已保存"
+        case .memoryOnly: "仅本次"
+        }
+    }
+
     private var keyRow: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            HStack(spacing: 12) {
-                rowIcon(.lock)
-                VStack(alignment: .leading, spacing: 2) {
-                    Text("API Key")
-                        .font(RDFont.uiSmall)
-                        .foregroundStyle(RDColor.ink)
-                    Text(app.keyStatus.label)
-                        .font(RDFont.uiTiny)
-                        .foregroundStyle(app.keyStatus == .missing ? RDColor.faint : RDColor.pine)
-                        .accessibilityIdentifier("settings.keyStatus")
-                }
-                Spacer()
-                if app.keyStatus != .missing {
-                    Text(app.maskedKey)
-                        .font(RDFont.sans(11, weight: .regular, relativeTo: .caption2))
-                        .foregroundStyle(RDColor.muted)
-                        .accessibilityIdentifier("settings.keyMasked")
-                }
-            }
+        VStack(alignment: .leading, spacing: isAX ? 12 : 10) {
+            keyHeader
 
-            HStack(spacing: 8) {
-                SecureField("sk-...", text: $keyInput)
-                    .font(RDFont.sans(12, relativeTo: .footnote))
-                    .textInputAutocapitalization(.never)
-                    .autocorrectionDisabled()
-                    .padding(.horizontal, 12)
-                    .frame(height: 40)
-                    .background(RDColor.paper, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
-                    .overlay {
-                        RoundedRectangle(cornerRadius: 10, style: .continuous)
-                            .strokeBorder(RDColor.line, lineWidth: 1)
+            if isAX {
+                VStack(alignment: .leading, spacing: 10) {
+                    keyField
+                    HStack {
+                        Spacer(minLength: 0)
+                        saveKeyButton
                     }
-                    .accessibilityIdentifier("settings.key")
-
-                Button {
-                    RDHaptic.select()
-                    app.saveKey(keyInput)
-                    keyInput = ""
-                } label: {
-                    Text(app.keyStatus.isSaved ? "已保存" : "保存")
-                        .font(RDFont.uiSmallMedium)
-                        .foregroundStyle(app.keyStatus.isSaved ? RDColor.pine : RDColor.accent)
-                        .frame(minWidth: 52, minHeight: 44)
-                        .contentShape(Rectangle())
                 }
-                .accessibilityIdentifier("settings.saveKey")
+            } else {
+                HStack(spacing: 8) {
+                    keyField
+                    saveKeyButton
+                }
             }
 
             Text("Key 先存本机 Keychain（仅这台设备）；不可用时只在这次运行的内存里，重启就清空。不写日志、不进截图。")
@@ -319,68 +375,221 @@ struct SettingsView: View {
         .padding(.vertical, 14)
     }
 
+    @ViewBuilder
+    private var keyHeader: some View {
+        if isAX {
+            VStack(alignment: .leading, spacing: 6) {
+                HStack(spacing: 12) {
+                    rowIcon(.lock)
+                    Text("API Key")
+                        .font(RDFont.uiSmall)
+                        .foregroundStyle(RDColor.ink)
+                }
+                keyStatusText
+                if app.keyStatus != .missing {
+                    maskedKeyText
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+        } else {
+            HStack(spacing: 12) {
+                rowIcon(.lock)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("API Key")
+                        .font(RDFont.uiSmall)
+                        .foregroundStyle(RDColor.ink)
+                        .lineLimit(1)
+                    keyStatusText
+                }
+                Spacer(minLength: 8)
+                if app.keyStatus != .missing {
+                    maskedKeyText
+                        .layoutPriority(1)
+                }
+            }
+        }
+    }
+
+    private var keyStatusText: some View {
+        Text(app.keyStatus.label)
+            .font(RDFont.uiTiny)
+            .foregroundStyle(app.keyStatus == .missing ? RDColor.faint : RDColor.pine)
+            .lineLimit(isAX ? 2 : 1)
+            .minimumScaleFactor(isAX ? 1 : 0.85)
+            .fixedSize(horizontal: false, vertical: true)
+            .accessibilityIdentifier("settings.keyStatus")
+    }
+
+    private var maskedKeyText: some View {
+        Text(app.maskedKey)
+            .font(RDFont.sans(11, weight: .regular, relativeTo: .caption2))
+            .foregroundStyle(RDColor.muted)
+            .lineLimit(isAX ? 2 : 1)
+            .fixedSize(horizontal: false, vertical: true)
+            .accessibilityIdentifier("settings.keyMasked")
+    }
+
+    private var keyField: some View {
+        SecureField("sk-...", text: $keyInput)
+            .font(RDFont.sans(12, relativeTo: .footnote))
+            .textInputAutocapitalization(.never)
+            .autocorrectionDisabled()
+            .padding(.horizontal, 12)
+            .frame(minHeight: 44)
+            .background(RDColor.paper, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+            .overlay {
+                RoundedRectangle(cornerRadius: 10, style: .continuous)
+                    .strokeBorder(RDColor.line, lineWidth: 1)
+            }
+            .accessibilityIdentifier("settings.key")
+    }
+
+    private var saveKeyButton: some View {
+        Button {
+            RDHaptic.select()
+            app.saveKey(keyInput)
+            keyInput = ""
+        } label: {
+            Text(saveKeyTitle)
+                .font(RDFont.uiSmallMedium)
+                .foregroundStyle(app.keyStatus == .missing ? RDColor.accent : RDColor.pine)
+                .lineLimit(1)
+                .minimumScaleFactor(0.8)
+                .padding(.horizontal, isAX ? 16 : 0)
+                .frame(minWidth: isAX ? 88 : 52, minHeight: 44)
+                .background {
+                    if isAX {
+                        Capsule(style: .continuous).fill(RDColor.paper)
+                    }
+                }
+                .overlay {
+                    if isAX {
+                        Capsule(style: .continuous).strokeBorder(RDColor.line, lineWidth: 1)
+                    }
+                }
+                .contentShape(Rectangle())
+        }
+        .accessibilityIdentifier("settings.saveKey")
+    }
+
     // MARK: Preferences
 
     private var preferencesToggle: some View {
-        HStack(spacing: 12) {
-            rowIcon(.person)
-            VStack(alignment: .leading, spacing: 2) {
-                Text("陪读偏好")
-                    .font(RDFont.uiSmall)
-                    .foregroundStyle(RDColor.ink)
-                Text("\(app.notes.count) 条观察 · 开启时最多带 3 条")
-                    .font(RDFont.uiTiny)
-                    .foregroundStyle(RDColor.faint)
+        Group {
+            if isAX {
+                VStack(alignment: .leading, spacing: 8) {
+                    HStack(alignment: .top, spacing: 12) {
+                        rowIcon(.person)
+                        preferencesLabel
+                    }
+                    preferencesSwitch
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+            } else {
+                HStack(spacing: 12) {
+                    rowIcon(.person)
+                    preferencesLabel
+                    Spacer()
+                    preferencesSwitch
+                }
             }
-            Spacer()
-            Toggle("", isOn: Binding(
-                get: { app.preferencesEnabled },
-                set: { app.preferencesEnabled = $0 }
-            ))
-            .labelsHidden()
-            .tint(RDColor.accent)
-            .accessibilityLabel("陪读偏好")
-            .accessibilityIdentifier("settings.preferencesToggle")
         }
         .padding(.horizontal, 16)
+        .padding(.vertical, isAX ? 14 : 0)
         .frame(minHeight: 62)
     }
 
-    private func noteRow(_ note: CoachNoteSnapshot) -> some View {
-        HStack(spacing: 12) {
-            VStack(alignment: .leading, spacing: 3) {
-                Text(note.text)
-                    .font(RDFont.serif(14, relativeTo: .subheadline))
-                    .lineSpacing(3)
-                    .foregroundStyle(RDColor.ink)
-                    .fixedSize(horizontal: false, vertical: true)
-                Text(note.enabled ? "会带入会话" : "已关闭")
-                    .font(RDFont.uiTiny)
-                    .foregroundStyle(RDColor.faint)
-            }
-            Spacer(minLength: 6)
-            Toggle("", isOn: Binding(
-                get: { note.enabled },
-                set: { _ in Task { await app.toggleNote(note) } }
-            ))
-            .labelsHidden()
-            .tint(RDColor.accent)
-            .accessibilityLabel("开关这条偏好")
+    private var preferencesLabel: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text("陪读偏好")
+                .font(RDFont.uiSmall)
+                .foregroundStyle(RDColor.ink)
+            Text("\(app.notes.count) 条观察 · 开启时最多带 3 条")
+                .font(RDFont.uiTiny)
+                .foregroundStyle(RDColor.faint)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+    }
 
-            Button {
-                RDHaptic.tap()
-                Task { await app.deleteNote(note) }
-            } label: {
-                RDIcon(name: .trash, size: 14, lineWidth: 1.6)
-                    .foregroundStyle(RDColor.muted)
-                    .frame(width: 34, height: 44)
-                    .contentShape(Rectangle())
+    private var preferencesSwitch: some View {
+        Toggle("", isOn: Binding(
+            get: { app.preferencesEnabled },
+            set: { app.preferencesEnabled = $0 }
+        ))
+        .labelsHidden()
+        .tint(RDColor.accent)
+        .accessibilityLabel("陪读偏好")
+        .accessibilityIdentifier("settings.preferencesToggle")
+    }
+
+    private func noteRow(_ note: CoachNoteSnapshot) -> some View {
+        Group {
+            if isAX {
+                VStack(alignment: .leading, spacing: 8) {
+                    noteText(note)
+                    HStack(spacing: 8) {
+                        // Claim the whole leftover line: a Spacer here was
+                        // winning the width and forcing this label to ellipsis.
+                        noteState(note)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                        noteToggle(note)
+                        noteDelete(note)
+                    }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+            } else {
+                HStack(spacing: 12) {
+                    VStack(alignment: .leading, spacing: 3) {
+                        noteText(note)
+                        noteState(note)
+                    }
+                    Spacer(minLength: 6)
+                    noteToggle(note)
+                    noteDelete(note)
+                }
             }
-            .accessibilityLabel("删除这条偏好")
-            .accessibilityIdentifier("settings.note.delete")
         }
         .padding(.horizontal, 16)
-        .padding(.vertical, 10)
+        .padding(.vertical, isAX ? 14 : 10)
+    }
+
+    private func noteText(_ note: CoachNoteSnapshot) -> some View {
+        Text(note.text)
+            .font(RDFont.serif(14, relativeTo: .subheadline))
+            .lineSpacing(3)
+            .foregroundStyle(RDColor.ink)
+            .fixedSize(horizontal: false, vertical: true)
+    }
+
+    private func noteState(_ note: CoachNoteSnapshot) -> some View {
+        Text(note.enabled ? "会带入会话" : "已关闭")
+            .font(RDFont.uiTiny)
+            .foregroundStyle(RDColor.muted)
+            .lineLimit(1)
+    }
+
+    private func noteToggle(_ note: CoachNoteSnapshot) -> some View {
+        Toggle("", isOn: Binding(
+            get: { note.enabled },
+            set: { _ in Task { await app.toggleNote(note) } }
+        ))
+        .labelsHidden()
+        .tint(RDColor.accent)
+        .accessibilityLabel("开关这条偏好：\(note.text)")
+    }
+
+    private func noteDelete(_ note: CoachNoteSnapshot) -> some View {
+        Button {
+            RDHaptic.tap()
+            Task { await app.deleteNote(note) }
+        } label: {
+            RDIcon(name: .trash, size: 14, lineWidth: 1.6)
+                .foregroundStyle(RDColor.muted)
+                .frame(width: 44, height: 44)
+                .contentShape(Rectangle())
+        }
+        .accessibilityLabel("删除这条偏好")
+        .accessibilityIdentifier("settings.note.delete")
     }
 
     private var addNoteRow: some View {
@@ -388,14 +597,17 @@ struct SettingsView: View {
             RDHaptic.tap()
             Task { await app.addSampleNote() }
         } label: {
-            HStack(spacing: 10) {
+            HStack(alignment: .top, spacing: 10) {
                 RDIcon(name: .plus, size: 13, lineWidth: 1.8)
+                    .padding(.top, isAX ? 8 : 0)
                 Text("加一条（演示，最多 5 条）")
                     .font(RDFont.uiSmall)
+                    .fixedSize(horizontal: false, vertical: true)
                 Spacer()
             }
             .foregroundStyle(RDColor.muted)
             .padding(.horizontal, 16)
+            .padding(.vertical, isAX ? 6 : 0)
             .frame(minHeight: 54)
             .contentShape(Rectangle())
         }
@@ -465,22 +677,64 @@ struct SettingsView: View {
         detail: String,
         @ViewBuilder trailing: () -> Trailing
     ) -> some View {
-        HStack(spacing: 12) {
+        HStack(alignment: isAX ? .top : .center, spacing: 12) {
             rowIcon(icon)
             VStack(alignment: .leading, spacing: 2) {
                 Text(title)
                     .font(RDFont.uiSmall)
                     .foregroundStyle(RDColor.ink)
+                    .fixedSize(horizontal: false, vertical: true)
                 Text(detail)
                     .font(RDFont.uiTiny)
                     .foregroundStyle(RDColor.faint)
+                    .fixedSize(horizontal: false, vertical: true)
             }
             Spacer(minLength: 8)
             trailing()
+                .padding(.top, isAX ? 6 : 0)
         }
         .padding(.horizontal, 16)
+        .padding(.vertical, isAX ? 14 : 0)
         .frame(minHeight: 62)
         .contentShape(Rectangle())
+    }
+
+    /// Quiet key/value row used by 关于. At AX sizes the two lines stack so the
+    /// value can never be squeezed off the card.
+    private func infoRow(title: String, value: String) -> some View {
+        Group {
+            if isAX {
+                VStack(alignment: .leading, spacing: 4) {
+                    infoTitle(title)
+                    infoValue(value)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+            } else {
+                HStack {
+                    infoTitle(title)
+                    Spacer(minLength: 8)
+                    infoValue(value)
+                }
+            }
+        }
+        .padding(.horizontal, 18)
+        .padding(.vertical, isAX ? 14 : 0)
+        .frame(minHeight: 54)
+        .background(RDColor.surface, in: RoundedRectangle(cornerRadius: RDRadius.md, style: .continuous))
+    }
+
+    private func infoTitle(_ text: String) -> some View {
+        Text(text)
+            .font(RDFont.uiSmall)
+            .foregroundStyle(RDColor.ink)
+            .fixedSize(horizontal: false, vertical: true)
+    }
+
+    private func infoValue(_ text: String) -> some View {
+        Text(text)
+            .font(RDFont.uiTiny)
+            .foregroundStyle(RDColor.faint)
+            .fixedSize(horizontal: false, vertical: true)
     }
 }
 

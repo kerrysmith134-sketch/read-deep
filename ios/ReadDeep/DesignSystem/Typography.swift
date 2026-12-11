@@ -33,13 +33,38 @@ enum RDFont {
         if let name {
             return .custom(name, size: size, relativeTo: style)
         }
-        return .system(size: size, weight: weight, design: .serif)
+        // No CJK serif on this device: fall back to a *text style*, never a
+        // fixed size, so the substitute still scales with Dynamic Type.
+        return .system(textStyle(for: size), design: .serif, weight: weight)
     }
 
+    /// The chrome face. Every size is mapped to the nearest system text style
+    /// so the run is Dynamic Type-backed: VoiceOver and Xcode's accessibility
+    /// audit see a scalable font, and it grows live instead of jumping.
+    ///
+    /// The design's numbers were chosen on the system ramp (11 = caption2,
+    /// 13 = footnote, 15 = subheadline, 16 = callout, 17 = headline, 20 = title3,
+    /// 22 = title2), so at the default Large size the result is unchanged.
+    /// `relativeTo` is kept for call-site compatibility; the size map decides.
     static func sans(_ size: CGFloat,
                      weight: Font.Weight = .regular,
-                     relativeTo style: Font.TextStyle = .body) -> Font {
-        .system(size: size, weight: weight, design: .default)
+                     relativeTo _: Font.TextStyle = .body) -> Font {
+        .system(textStyle(for: size), design: .default, weight: weight)
+    }
+
+    /// Nearest system text style for a design-sheet point size.
+    static func textStyle(for size: CGFloat) -> Font.TextStyle {
+        switch size {
+        case ...12.5: return .caption2   // 9–12: the tiny chrome labels
+        case ...14.5: return .footnote   // 13–14
+        case ...15.5: return .subheadline // 15
+        case ...16.5: return .callout    // 16
+        case ...18.5: return .headline   // 17
+        case ...21.5: return .title3     // 20
+        case ...24.5: return .title2     // 22
+        case ...28.5: return .title      // 28
+        default: return .largeTitle
+        }
     }
 
     // Editorial scale

@@ -2,6 +2,7 @@ import SwiftUI
 
 struct ShelfView: View {
     @Environment(AppContainer.self) private var app
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
         ScrollView {
@@ -122,6 +123,8 @@ struct ShelfView: View {
                 .lineSpacing(9)
                 .foregroundStyle(RDColor.ink)
                 .fixedSize(horizontal: false, vertical: true)
+                // The greeting is decorative type; it must not eat the screen.
+                .dynamicTypeSize(...DynamicTypeSize.accessibility2)
 
             Text("我不替你读。你读完，讲给我听。")
                 .font(RDFont.uiSmall)
@@ -170,63 +173,15 @@ struct ShelfView: View {
                 app.openBook(book.id)
             } label: {
                 VStack(alignment: .leading, spacing: 17) {
-                    HStack(alignment: .top, spacing: 15) {
-                        RDCover(title: book.title, tone: .forTitle(book.title), width: 66)
+                    heroHeader(book, chapterIndex: chapterIndex)
 
-                        VStack(alignment: .leading, spacing: 0) {
-                            HStack(spacing: 8) {
-                                RDText.Kicker(
-                                    text: "在读 · 第 \(chapterIndex + 1) 章",
-                                    color: RDColor.accent
-                                )
-                                Spacer(minLength: 8)
-                                RDIcon(name: .bookmark, size: 13, lineWidth: 1.5)
-                                    .foregroundStyle(RDColor.accent.opacity(0.55))
-                            }
-                            .padding(.bottom, 9)
-
-                            Text(book.title)
-                                .font(RDFont.serif(24, relativeTo: .title2))
-                                .tracking(0.5)
-                                .foregroundStyle(RDColor.ink)
-                                .lineLimit(2)
-                                .padding(.bottom, 3)
-
-                            Text(book.author)
-                                .font(RDFont.uiSmall)
-                                .foregroundStyle(RDColor.muted)
-
-                            Spacer(minLength: 10)
-
-                            HStack(alignment: .firstTextBaseline, spacing: 7) {
-                                Text("本章")
-                                    .font(RDFont.uiTiny)
-                                    .tracking(0.8)
-                                    .foregroundStyle(RDColor.faint)
-                                Text(DemoChapters.title(for: book, chapterIndex: chapterIndex))
-                                    .font(RDFont.serif(14, relativeTo: .subheadline))
-                                    .foregroundStyle(RDColor.inkSecondary)
-                                    .lineLimit(1)
-                            }
-                        }
-                        .frame(minHeight: 96, alignment: .topLeading)
-                    }
-
-                    VStack(spacing: 10) {
-                        RDProgressDashes(total: total, filled: chapterIndex + 1)
-                        HStack {
-                            Text("第 \(chapterIndex + 1) 章 / 共 \(total) 章")
-                                .font(RDFont.uiTiny)
-                                .tracking(0.4)
-                                .foregroundStyle(RDColor.muted)
-                            Spacer()
-                            Text("\(cardCount) 张思考卡")
-                                .font(RDFont.uiTiny)
-                                .tracking(0.4)
-                                .foregroundStyle(cardCount > 0 ? RDColor.pine : RDColor.faint)
-                        }
-                    }
+                    progressFooter(
+                        total: total,
+                        filled: chapterIndex + 1,
+                        cardCount: cardCount
+                    )
                 }
+                .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(18)
                 .background {
                     RoundedRectangle(cornerRadius: RDRadius.lg, style: .continuous)
@@ -264,6 +219,136 @@ struct ShelfView: View {
                 .frame(maxWidth: .infinity)
             }
         }
+    }
+
+    /// The hero card's masthead. At accessibility sizes a 66pt cover next to
+    /// the title leaves too little width, so the cover goes above the text and
+    /// the title can use the full card.
+    @ViewBuilder
+    private func heroHeader(_ book: BookSnapshot, chapterIndex: Int) -> some View {
+        if typeSize.isAccessibilitySize {
+            VStack(alignment: .leading, spacing: 14) {
+                RDCover(title: book.title, tone: .forTitle(book.title), width: 52)
+                heroSummary(book, chapterIndex: chapterIndex, alignsChapterToBottom: false)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+        } else {
+            HStack(alignment: .top, spacing: 15) {
+                RDCover(title: book.title, tone: .forTitle(book.title), width: 66)
+                heroSummary(book, chapterIndex: chapterIndex, alignsChapterToBottom: true)
+                    .frame(minHeight: 96, alignment: .topLeading)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+    }
+
+    private func heroSummary(
+        _ book: BookSnapshot,
+        chapterIndex: Int,
+        alignsChapterToBottom: Bool
+    ) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            HStack(spacing: 8) {
+                RDText.Kicker(
+                    text: "在读 · 第 \(chapterIndex + 1) 章",
+                    color: RDColor.accent
+                )
+                Spacer(minLength: 8)
+                RDIcon(name: .bookmark, size: 13, lineWidth: 1.5)
+                    .foregroundStyle(RDColor.accent.opacity(0.55))
+            }
+            .padding(.bottom, 9)
+
+            Text(book.title)
+                .font(RDFont.serif(24, relativeTo: .title2))
+                .tracking(0.5)
+                .foregroundStyle(RDColor.ink)
+                .fixedSize(horizontal: false, vertical: true)
+                // Editorial title: cap it so it stays a title, not a poster.
+                .dynamicTypeSize(...DynamicTypeSize.accessibility3)
+                .padding(.bottom, 3)
+
+            Text(book.author)
+                .font(RDFont.uiSmall)
+                .foregroundStyle(RDColor.muted)
+                .fixedSize(horizontal: false, vertical: true)
+
+            if alignsChapterToBottom {
+                Spacer(minLength: 10)
+            } else {
+                Color.clear.frame(height: 10)
+            }
+
+            chapterLine(book, chapterIndex: chapterIndex)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    @ViewBuilder
+    private func chapterLine(_ book: BookSnapshot, chapterIndex: Int) -> some View {
+        if typeSize.isAccessibilitySize {
+            // Stack the label over the chapter so neither can be squeezed.
+            VStack(alignment: .leading, spacing: 2) {
+                chapterLabel
+                chapterTitle(book, chapterIndex: chapterIndex)
+            }
+        } else {
+            HStack(alignment: .firstTextBaseline, spacing: 7) {
+                chapterLabel
+                chapterTitle(book, chapterIndex: chapterIndex)
+            }
+        }
+    }
+
+    private var chapterLabel: some View {
+        Text("本章")
+            .font(RDFont.uiTiny)
+            .tracking(0.8)
+            .foregroundStyle(RDColor.faint)
+    }
+
+    private func chapterTitle(_ book: BookSnapshot, chapterIndex: Int) -> some View {
+        Text(DemoChapters.title(for: book, chapterIndex: chapterIndex))
+            .font(RDFont.serif(14, relativeTo: .subheadline))
+            .foregroundStyle(RDColor.inkSecondary)
+            .lineLimit(2)
+            .fixedSize(horizontal: false, vertical: true)
+    }
+
+    private func progressFooter(total: Int, filled: Int, cardCount: Int) -> some View {
+        VStack(spacing: 10) {
+            RDProgressDashes(total: total, filled: filled)
+            if typeSize.isAccessibilitySize {
+                // Two captions on one line collide once they scale; stack them.
+                VStack(alignment: .leading, spacing: 4) {
+                    chapterCount(filled: filled, total: total)
+                    cardCountLabel(cardCount)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+            } else {
+                HStack {
+                    chapterCount(filled: filled, total: total)
+                    Spacer()
+                    cardCountLabel(cardCount)
+                }
+            }
+        }
+    }
+
+    private func chapterCount(filled: Int, total: Int) -> some View {
+        Text("第 \(filled) 章 / 共 \(total) 章")
+            .font(RDFont.uiTiny)
+            .tracking(0.4)
+            .foregroundStyle(RDColor.muted)
+            .fixedSize(horizontal: false, vertical: true)
+    }
+
+    private func cardCountLabel(_ count: Int) -> some View {
+        Text("\(count) 张思考卡")
+            .font(RDFont.uiTiny)
+            .tracking(0.4)
+            .foregroundStyle(count > 0 ? RDColor.pine : RDColor.faint)
+            .fixedSize(horizontal: false, vertical: true)
     }
 
     private func readingRow(_ entry: ShelfEntrySnapshot) -> some View {
@@ -407,17 +492,46 @@ struct ShelfView: View {
     private var weeklyStats: some View {
         VStack(alignment: .leading, spacing: 0) {
             RDSectionHeader(title: "现在")
-            HStack(spacing: 0) {
-                stat(value: "\(app.readingEntries.count)", label: "本在读")
-                verticalRule
-                stat(value: "\(app.confirmedCards.count)", label: "张思考卡")
-                verticalRule
-                stat(value: "\(app.drafts.count)", label: "张未入档")
+            Group {
+                if typeSize.isAccessibilitySize {
+                    VStack(alignment: .leading, spacing: 14) {
+                        statRow(value: "\(app.readingEntries.count)", label: "本在读")
+                        statRow(value: "\(app.confirmedCards.count)", label: "张思考卡")
+                        statRow(value: "\(app.drafts.count)", label: "张未入档")
+                    }
+                } else {
+                    HStack(spacing: 0) {
+                        stat(value: "\(app.readingEntries.count)", label: "本在读")
+                        verticalRule
+                        stat(value: "\(app.confirmedCards.count)", label: "张思考卡")
+                        verticalRule
+                        stat(value: "\(app.drafts.count)", label: "张未入档")
+                    }
+                }
             }
+            .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.vertical, 14)
             .overlay(alignment: .top) { RDDivider() }
             .overlay(alignment: .bottom) { RDDivider() }
         }
+    }
+
+    /// Wide accessibility sizes: one stat per line instead of three crushed
+    /// columns.
+    private func statRow(value: String, label: String) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: 10) {
+            Text(value)
+                .font(RDFont.numeral)
+                .foregroundStyle(RDColor.ink)
+                .contentTransition(.numericText())
+            Text(label)
+                .font(RDFont.uiTiny)
+                .tracking(0.7)
+                .foregroundStyle(RDColor.muted)
+            Spacer(minLength: 0)
+        }
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel("\(label) \(value)")
     }
 
     private func stat(value: String, label: String) -> some View {

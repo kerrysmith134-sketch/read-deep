@@ -18,11 +18,6 @@ struct RootView: View {
             }
         }
         .background(RDColor.paper.ignoresSafeArea())
-        .safeAreaInset(edge: .bottom, spacing: 0) {
-            if showsTabBar {
-                RDTabBar(selection: Binding(get: { app.tab }, set: { app.tab = $0 }))
-            }
-        }
         .overlay(alignment: .top) {
             if let toast = app.toast {
                 RDToastView(toast: toast)
@@ -44,6 +39,28 @@ struct RootView: View {
         return !app.didOnboard
     }
 
+    /// Screenshot/QA support, next to the app's `-screen` routes: start each
+    /// tab scrolled to its last row so the bar clearance can be photographed.
+    private var qaBottom: Bool {
+        ProcessInfo.processInfo.arguments.contains("-qaBottom")
+    }
+
+    /// Attach the bar to the tab root *inside* its NavigationStack: a
+    /// `safeAreaInset` applied outside a NavigationStack never reaches the
+    /// stack's ScrollView (verified on iOS 27: the stack's content keeps only
+    /// the 34pt home-indicator inset), which is why the bar used to cover the
+    /// last row of every tab. Inside the stack the inset reaches the scroll
+    /// view, so content still scrolls under the bar visually but can be
+    /// scrolled fully clear of it. When the bar is hidden the inset is empty,
+    /// so session / card / onboarding get the full height back.
+    private func withTabBar<Content: View>(_ content: Content) -> some View {
+        content.safeAreaInset(edge: .bottom, spacing: 0) {
+            if showsTabBar {
+                RDTabBar(selection: Binding(get: { app.tab }, set: { app.tab = $0 }))
+            }
+        }
+    }
+
     private var showsTabBar: Bool {
         if showOnboarding { return false }
         if app.activeSession != nil || app.presentedDraft != nil { return false }
@@ -59,21 +76,21 @@ struct RootView: View {
             switch app.tab {
             case .read:
                 NavigationStack(path: Binding(get: { app.readPath }, set: { app.readPath = $0 })) {
-                    ShelfView()
+                    withTabBar(ShelfView().defaultScrollAnchor(qaBottom ? .bottom : nil))
                         .navigationDestination(for: AppRoute.self) { route in
                             destination(route)
                         }
                 }
             case .archive:
                 NavigationStack(path: Binding(get: { app.archivePath }, set: { app.archivePath = $0 })) {
-                    ArchiveView()
+                    withTabBar(ArchiveView().defaultScrollAnchor(qaBottom ? .bottom : nil))
                         .navigationDestination(for: AppRoute.self) { route in
                             destination(route)
                         }
                 }
             case .settings:
                 NavigationStack {
-                    SettingsView()
+                    withTabBar(SettingsView().defaultScrollAnchor(qaBottom ? .bottom : nil))
                 }
             }
         }

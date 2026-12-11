@@ -6,6 +6,7 @@ import UIKit
 struct SessionView: View {
     @Environment(AppContainer.self) private var app
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     let session: ActiveSession
 
@@ -105,8 +106,14 @@ struct SessionView: View {
                         .font(RDFont.uiTiny)
                         .tracking(0.4)
                         .foregroundStyle(RDColor.muted)
-                        .lineLimit(1)
+                        .lineLimit(2)
+                        .multilineTextAlignment(.center)
+                        .fixedSize(horizontal: false, vertical: true)
                 }
+                // Chrome, not reading copy: capping keeps the back / title /
+                // end row intact instead of letting 结束 collide with the
+                // chapter subtitle.
+                .dynamicTypeSize(...DynamicTypeSize.accessibility2)
 
                 Spacer(minLength: 8)
 
@@ -117,8 +124,10 @@ struct SessionView: View {
                     Text("结束")
                         .font(RDFont.uiSmallMedium)
                         .foregroundStyle(RDColor.muted)
-                        .frame(width: 44, height: 44)
+                        .fixedSize(horizontal: true, vertical: false)
+                        .frame(minWidth: 44, minHeight: 44)
                         .contentShape(Rectangle())
+                        .dynamicTypeSize(...DynamicTypeSize.accessibility2)
                 }
                 .buttonStyle(RDPressStyle())
                 .accessibilityLabel("结束这次陪读")
@@ -140,15 +149,21 @@ struct SessionView: View {
             HStack(spacing: 8) {
                 Text("本次发送：你的输入 + \(min(app.confirmedCards.count, 3)) 张旧卡 + \(app.preferencesEnabled ? min(app.enabledNotes.count, 3) : 0) 条偏好")
                     .font(RDFont.uiTiny)
+                    // A privacy strip, not reading copy: let it stay compact so
+                    // the conversation keeps the screen.
+                    .dynamicTypeSize(...DynamicTypeSize.accessibility2)
                     .tracking(0.3)
                     .foregroundStyle(RDColor.muted)
-                    .lineLimit(1)
+                    .lineLimit(3)
+                    .multilineTextAlignment(.leading)
+                    .fixedSize(horizontal: false, vertical: true)
                 Spacer(minLength: 4)
                 RDIcon(name: .chevronRight, size: 11, lineWidth: 1.8)
                     .foregroundStyle(RDColor.faint)
             }
             .padding(.horizontal, RDSpace.page)
-            .frame(height: 32)
+            .padding(.vertical, 8)
+            .frame(minHeight: 32)
             .background(RDColor.accentSoft.opacity(0.55))
             .contentShape(Rectangle())
         }
@@ -219,25 +234,43 @@ struct SessionView: View {
     }
 
     private var stageBar: some View {
-        HStack(spacing: 10) {
-            RDPill(
-                text: "这一步 · \(app.sessionStage.displayName)",
-                tint: RDColor.muted,
-                soft: RDColor.line.opacity(0.5),
-                icon: .spark
-            )
-            .accessibilityIdentifier("session.stage")
-
-            Text(DemoChapters.title(for: book, chapterIndex: chapterIndex))
-                .font(RDFont.uiTiny)
-                .tracking(0.8)
-                .foregroundStyle(RDColor.faint)
-
-            Spacer(minLength: 0)
+        Group {
+            if typeSize.isAccessibilitySize {
+                VStack(alignment: .leading, spacing: 6) {
+                    stagePill
+                    stageChapter
+                }
+            } else {
+                HStack(spacing: 10) {
+                    stagePill
+                    stageChapter
+                    Spacer(minLength: 0)
+                }
+            }
         }
         .padding(.horizontal, RDSpace.page)
         .padding(.top, 12)
         .padding(.bottom, 2)
+    }
+
+    private var stagePill: some View {
+        RDPill(
+            text: "这一步 · \(app.sessionStage.displayName)",
+            tint: RDColor.muted,
+            soft: RDColor.line.opacity(0.5),
+            icon: .spark
+        )
+        .fixedSize(horizontal: false, vertical: true)
+        .accessibilityIdentifier("session.stage")
+    }
+
+    private var stageChapter: some View {
+        Text(DemoChapters.title(for: book, chapterIndex: chapterIndex))
+            .font(RDFont.uiTiny)
+            .tracking(0.8)
+            .foregroundStyle(RDColor.faint)
+            .lineLimit(2)
+            .fixedSize(horizontal: false, vertical: true)
     }
 
     private var showsGoalPrompt: Bool {
@@ -373,32 +406,60 @@ struct SessionView: View {
                 .font(RDFont.uiTiny)
                 .tracking(0.6)
                 .foregroundStyle(RDColor.faint)
+                .fixedSize(horizontal: false, vertical: true)
 
-            HStack(spacing: 6) {
-                ForEach(SessionFeedback.allCases) { feedback in
-                    Button {
-                        RDHaptic.select()
-                        app.recordFeedback(feedback)
-                    } label: {
-                        Text(feedback.rawValue)
-                            .font(RDFont.sans(11, weight: .medium, relativeTo: .caption2))
-                            .foregroundStyle(RDColor.inkSecondary)
-                            .padding(.horizontal, 9)
-                            .frame(height: 32)
-                            .background(RDColor.surface, in: Capsule(style: .continuous))
-                            .overlay {
-                                Capsule(style: .continuous)
-                                    .strokeBorder(RDColor.line, lineWidth: 1)
+            feedbackButtons
+        }
+        .padding(.leading, 34)
+    }
+
+    /// Four capsules fit one row at normal sizes; at accessibility sizes they
+    /// get a 2×2 grid so no chip is clipped.
+    @ViewBuilder
+    private var feedbackButtons: some View {
+        let feedbackCases = Array(SessionFeedback.allCases)
+        if typeSize.isAccessibilitySize {
+            VStack(alignment: .leading, spacing: 6) {
+                ForEach(0..<2, id: \.self) { row in
+                    HStack(spacing: 6) {
+                        ForEach(0..<2, id: \.self) { column in
+                            let index = row * 2 + column
+                            if index < feedbackCases.count {
+                                feedbackChip(feedbackCases[index])
                             }
-                            .contentShape(Rectangle())
+                        }
                     }
-                    .buttonStyle(RDPressStyle())
-                    .accessibilityIdentifier("session.feedback.\(feedback.identifier)")
+                }
+            }
+        } else {
+            HStack(spacing: 6) {
+                ForEach(feedbackCases) { feedback in
+                    feedbackChip(feedback)
                 }
                 Spacer(minLength: 0)
             }
         }
-        .padding(.leading, 34)
+    }
+
+    private func feedbackChip(_ feedback: SessionFeedback) -> some View {
+        Button {
+            RDHaptic.select()
+            app.recordFeedback(feedback)
+        } label: {
+            Text(feedback.rawValue)
+                .font(RDFont.sans(11, weight: .medium, relativeTo: .caption2))
+                .foregroundStyle(RDColor.inkSecondary)
+                .padding(.horizontal, 9)
+                .frame(minHeight: 32)
+                .background(RDColor.surface, in: Capsule(style: .continuous))
+                .overlay {
+                    Capsule(style: .continuous)
+                        .strokeBorder(RDColor.line, lineWidth: 1)
+                }
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(RDPressStyle())
+        .accessibilityIdentifier("session.feedback.\(feedback.identifier)")
     }
 
     // MARK: Composer
@@ -528,7 +589,7 @@ struct SessionView: View {
                 .font(RDFont.uiSmall)
                 .foregroundStyle(RDColor.inkSecondary)
                 .padding(.horizontal, 13)
-                .frame(height: 34)
+                .frame(minHeight: 34)
                 .background(RDColor.surface, in: Capsule(style: .continuous))
                 .overlay {
                     Capsule(style: .continuous)
@@ -566,7 +627,7 @@ struct SessionView: View {
             Spacer(minLength: 0)
         }
         .padding(.horizontal, 16)
-        .frame(height: 36)
+        .frame(minHeight: 36)
         .accessibilityIdentifier("voice.requesting")
     }
 

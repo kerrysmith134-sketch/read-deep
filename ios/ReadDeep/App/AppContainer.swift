@@ -74,6 +74,66 @@ enum KeyStatus: Equatable {
     var isSaved: Bool { self != .missing }
 }
 
+// MARK: - Persisted settings
+
+/// The few values that must survive a cold launch: onboarding completion and
+/// the BYOK provider/model/preferences choice.
+///
+/// A value type over `UserDefaults` so every key lives in one place and a test
+/// can build one over a throwaway suite. `AppContainer` reads it in `init`
+/// (before the first frame) and writes it from the property observers, i.e.
+/// only after a reader actually changes a setting.
+struct AppSettings {
+    static let onboardingCompletedKey = "readdeep.onboarding.completed"
+    static let selectedProviderIDKey = "readdeep.llm.provider"
+    static let modelNameKey = "readdeep.llm.model"
+    static let preferencesEnabledKey = "readdeep.preferences.enabled"
+
+    private let defaults: UserDefaults
+
+    init(defaults: UserDefaults = .standard) {
+        self.defaults = defaults
+    }
+
+    var onboardingCompleted: Bool {
+        defaults.bool(forKey: Self.onboardingCompletedKey)
+    }
+
+    func setOnboardingCompleted(_ completed: Bool) {
+        defaults.set(completed, forKey: Self.onboardingCompletedKey)
+    }
+
+    var selectedProviderID: String? {
+        Self.cleaned(defaults.string(forKey: Self.selectedProviderIDKey))
+    }
+
+    func setSelectedProviderID(_ providerID: String) {
+        defaults.set(providerID, forKey: Self.selectedProviderIDKey)
+    }
+
+    var modelName: String? {
+        Self.cleaned(defaults.string(forKey: Self.modelNameKey))
+    }
+
+    func setModelName(_ modelName: String) {
+        defaults.set(modelName, forKey: Self.modelNameKey)
+    }
+
+    /// `nil` when the reader never touched the toggle, so the default stays on.
+    var preferencesEnabled: Bool? {
+        defaults.object(forKey: Self.preferencesEnabledKey) as? Bool
+    }
+
+    func setPreferencesEnabled(_ enabled: Bool) {
+        defaults.set(enabled, forKey: Self.preferencesEnabledKey)
+    }
+
+    private static func cleaned(_ value: String?) -> String? {
+        let trimmed = value?.trimmingCharacters(in: .whitespacesAndNewlines)
+        return (trimmed?.isEmpty == false) ? trimmed : nil
+    }
+}
+
 // MARK: - Container
 
 /// Single injection point for the App: Core protocols, the runtime store, and
@@ -101,6 +161,13 @@ final class AppContainer {
     let contextBuilder: ContextBuilder
 
     // MARK: Storage (SPEC v0.3 §4)
+
+    /// Persisted settings (UserDefaults). Restored in `init`; see `AppSettings`.
+    private let settings: AppSettings
+    /// True only while `init` copies persisted values into the property
+    /// wrappers, so a cold launch never rewrites defaults before the app store
+    /// is opened.
+    @ObservationIgnored private var isRestoringPersistedState = false
 
     /// What the four protocol handles above actually are.
     private(set) var storeBackend: StoreBackend = .ephemeral(reason: "not opened yet")
@@ -141,7 +208,9 @@ final class AppContainer {
     var readPath: [AppRoute] = []
     var archivePath: [AppRoute] = []
     var toast: ToastMessage?
-    var didOnboard = false
+    var didOnboard = false {
+        didSet { persistSettings() }
+    }
     var onboardingStep = 0
     var archiveFilterBookID: UUID?
     var showAddBook = false
@@ -150,11 +219,17 @@ final class AppContainer {
 
     // MARK: Settings (Key: Keychain with an in-memory fallback)
 
-    var selectedProviderID: String = LLMProviderPresets.all.first?.id ?? "agnes"
-    var modelName: String = LLMProviderPresets.all.first?.defaultModel ?? "agnes-3.0-flash"
+    var selectedProviderID: String = LLMProviderPresets.all.first?.id ?? "agnes" {
+        didSet { persistSettings() }
+    }
+    var modelName: String = LLMProviderPresets.all.first?.defaultModel ?? "agnes-3.0-flash" {
+        didSet { persistSettings() }
+    }
     private(set) var apiKey: String = ""
     private(set) var keyStatus: KeyStatus = .missing
-    var preferencesEnabled = true
+    var preferencesEnabled = true {
+        didSet { persistSettings() }
+    }
 
     // MARK: Session state
 
@@ -174,6 +249,8 @@ final class AppContainer {
     private var toastTask: Task<Void, Never>?
 
     init(screenshot: ScreenshotScreen?) {
+        let settings = AppSettings()
+        self.settings = settings
         // Bootstrap happens later; until then the container is wired to the
         // demo actors so every view model has something to talk to.
         let demo = DemoBackend()
@@ -197,6 +274,29 @@ final class AppContainer {
             self.speech = DemoSpeechTranscriber(completes: true)
         default:
             self.speech = AppleSpeechTranscriber()
+        }
+
+        // Restore before the first frame: a launch that already finished
+        // onboarding lands on the shelf, and `bootstrap()` then reads the
+        // Keychain key for the restored provider instead of the default one.
+        // Direct assignments during `init` do fire the observers below (the
+        // Observation macro makes these computed), hence the guard.
+        isRestoringPersistedState = true
+        didOnboard = settings.onboardingCompleted
+        if let providerID = settings.selectedProviderID,
+           let restored = LLMProviderPresets.all.first(where: { $0.id == providerID }) {
+            selectedProviderID = restored.id
+        }
+        modelName = settings.modelName ?? currentProvider.defaultModel
+        preferencesEnabled = settings.preferencesEnabled ?? true
+        isRestoringPersistedState = false
+
+        // QA hook (same family as `-screen`, `-empty`, `-keychainProbe`): force
+        // the first-run gate for a deterministic onboarding UI test even when
+        // this simulator has already completed it. Never used by the app.
+        if ProcessInfo.processInfo.arguments.contains("-resetOnboarding") {
+            didOnboard = false
+            settings.setOnboardingCompleted(false)
         }
     }
 
@@ -1007,10 +1107,26 @@ final class AppContainer {
 
     @discardableResult
     func editCard(cardID: UUID, content: CardSnapshot) async -> CardSnapshot? {
+        // Compare against the card as it was before this save: only fields
+        // whose text actually changed are "你改过的". Untouched fields keep
+        // their existing source; a card with no meta starts from 你的原话.
+        let previous = snapshot(for: cardID)
+        let hadMeta = cardMeta[cardID] != nil
         do {
             let updated = try await cards.editCard(cardID: cardID, with: content, deviceID: "demo-device")
             var meta = meta(for: cardID)
-            meta.sources = Dictionary(uniqueKeysWithValues: CardFieldKey.allCases.map { ($0, .edited) })
+            var sources: [CardFieldKey: CardSourceKind] = hadMeta ? meta.sources : [:]
+            for key in CardFieldKey.allCases {
+                let didChange = previous.map {
+                    $0.value(for: key) != updated.value(for: key)
+                } ?? true
+                if didChange {
+                    sources[key] = .edited
+                } else if sources[key] == nil, !hadMeta {
+                    sources[key] = .user
+                }
+            }
+            meta.sources = sources
             cardMeta[cardID] = meta
             await refreshAll()
             await loadVersions(for: cardID)
@@ -1061,6 +1177,20 @@ final class AppContainer {
     }
 
     // MARK: Settings
+
+    /// Single write path for the values that must survive a cold launch.
+    ///
+    /// Called from the property observers, so writes made directly through the
+    /// settings bindings (`app.modelName = …`, `app.preferencesEnabled = …`,
+    /// `app.didOnboard = true`) persist without the views knowing about it.
+    /// Guarded during `init`, so restoring state never writes it back.
+    private func persistSettings() {
+        guard !isRestoringPersistedState else { return }
+        settings.setOnboardingCompleted(didOnboard)
+        settings.setSelectedProviderID(selectedProviderID)
+        settings.setModelName(modelName)
+        settings.setPreferencesEnabled(preferencesEnabled)
+    }
 
     func selectProvider(_ provider: LLMProvider) {
         selectedProviderID = provider.id

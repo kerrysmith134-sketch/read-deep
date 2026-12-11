@@ -14,6 +14,16 @@ import Speech
 final class AppleSpeechTranscriber: SpeechTranscribing, @unchecked Sendable {
     private static let locale = Locale(identifier: "zh-CN")
 
+    /// `AVAudioSession` configuration blocks on the audio system; iOS logs
+    /// "This method can lead to UI unresponsiveness if called on the main
+    /// thread" when it runs on main. One serial queue keeps activate and
+    /// deactivate in call order (a detached task would let a stale deactivation
+    /// land after the next activation) while staying off the main thread.
+    private static let sessionQueue = DispatchQueue(
+        label: "com.readdeep.speech.audio-session",
+        qos: .userInitiated
+    )
+
     private let engine = AVAudioEngine()
     private let lock = NSLock()
 
@@ -103,9 +113,7 @@ final class AppleSpeechTranscriber: SpeechTranscribing, @unchecked Sendable {
         request.requiresOnDeviceRecognition = onDevice
 
         do {
-            let session = AVAudioSession.sharedInstance()
-            try session.setCategory(.record, mode: .measurement, options: [.duckOthers])
-            try session.setActive(true, options: .notifyOthersOnDeactivation)
+            try await Self.activateRecordSession()
         } catch {
             finish(throwing: .recognitionFailed("麦克风没能打开，可以继续打字"))
             return stream
@@ -227,8 +235,29 @@ final class AppleSpeechTranscriber: SpeechTranscribing, @unchecked Sendable {
         deactivateSession()
     }
 
+    /// Runs on `sessionQueue`, never on main. The thrown error is mapped to the
+    /// same reader-facing message by the caller.
+    private static func activateRecordSession() async throws {
+        try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, Error>) in
+            sessionQueue.async {
+                do {
+                    let session = AVAudioSession.sharedInstance()
+                    try session.setCategory(.record, mode: .measurement, options: [.duckOthers])
+                    try session.setActive(true, options: .notifyOthersOnDeactivation)
+                    continuation.resume(returning: ())
+                } catch {
+                    continuation.resume(throwing: error)
+                }
+            }
+        }
+    }
+
+    /// Fire-and-forget on `sessionQueue`: teardown is synchronous and never
+    /// awaits, but ordering with the next activation is still guaranteed.
     private func deactivateSession() {
-        try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
+        Self.sessionQueue.async {
+            try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
+        }
     }
 
     // MARK: Errors

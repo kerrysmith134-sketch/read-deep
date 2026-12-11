@@ -389,6 +389,7 @@ struct CardEditView: View {
                                 RoundedRectangle(cornerRadius: 12, style: .continuous)
                                     .strokeBorder(RDColor.line, lineWidth: 1)
                             }
+                            .accessibilityIdentifier("card.field.\(key.rawValue)")
                         }
                     }
                 }
