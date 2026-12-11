@@ -384,3 +384,28 @@ extension ReadDeepFlowUITests {
         shot("a11y-settings-detail")
     }
 }
+
+extension ReadDeepFlowUITests {
+    /// P2-3 regression: "delete all data" must also delete sessions, turns and
+    /// cards, and must never re-seed the demo data on the next launch.
+    func testDeleteAllDataStaysEmptyAfterRelaunch() throws {
+        let app = XCUIApplication()
+        app.launchArguments = ["-clearAll", "-screen", "shelf"]
+        app.launch()
+        XCTAssertTrue(
+            app.otherElements["shelf.empty"].waitForExistence(timeout: 25),
+            "清空后没有回到空书架"
+        )
+        shot("clear-all-empty")
+        app.terminate()
+
+        app.launchArguments = ["-screen", "shelf"]
+        app.launch()
+        XCTAssertTrue(
+            app.otherElements["shelf.empty"].waitForExistence(timeout: 25),
+            "重启后演示数据被重新播种"
+        )
+        XCTAssertFalse(app.staticTexts["乡土中国"].exists)
+        shot("clear-all-empty-relaunch")
+    }
+}

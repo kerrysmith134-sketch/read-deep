@@ -88,6 +88,9 @@ struct AppSettings {
     static let selectedProviderIDKey = "readdeep.llm.provider"
     static let modelNameKey = "readdeep.llm.model"
     static let preferencesEnabledKey = "readdeep.preferences.enabled"
+    /// Set by "delete all data": the demo seed must never come back after the
+    /// reader explicitly cleared it.
+    static let demoDataClearedKey = "readdeep.demo.cleared"
 
     private let defaults: UserDefaults
 
@@ -126,6 +129,14 @@ struct AppSettings {
 
     func setPreferencesEnabled(_ enabled: Bool) {
         defaults.set(enabled, forKey: Self.preferencesEnabledKey)
+    }
+
+    var demoDataCleared: Bool {
+        defaults.bool(forKey: Self.demoDataClearedKey)
+    }
+
+    func setDemoDataCleared(_ cleared: Bool) {
+        defaults.set(cleared, forKey: Self.demoDataClearedKey)
     }
 
     private static func cleaned(_ value: String?) -> String? {
@@ -353,6 +364,9 @@ final class AppContainer {
         if !ProcessInfo.processInfo.arguments.contains("-empty") {
             await seedIfNeeded()
         }
+        if ProcessInfo.processInfo.arguments.contains("-clearAll") {
+            await clearAllData()
+        }
         await refreshAll()
         isBooting = false
         Task { await self.refreshSyncStatus() }
@@ -400,6 +414,8 @@ final class AppContainer {
     /// being killed mid-seed) repairs itself on the next launch instead of
     /// locking in a half-seeded store.
     private func seedIfNeeded() async {
+        // An explicit "delete all data" wins over the demo seed forever.
+        guard !settings.demoDataCleared else { return }
         if let demo = demoBackend {
             await seedDemoData(demo)
             return
@@ -1226,6 +1242,7 @@ final class AppContainer {
     }
 
     func clearAllData() async {
+        settings.setDemoDataCleared(true)
         if let demo = demoBackend {
             await demo.shelf.removeAll()
             await demo.sessions.removeAll()
@@ -1234,15 +1251,13 @@ final class AppContainer {
         } else {
             // Sessions are erased first: their transcripts are the most
             // sensitive rows and "delete all data" must actually delete them.
-            try? await sessions.eraseAll()
+            try? await sessions.eraseAllSessions()
             for entry in (try? await shelf.entries()) ?? [] {
                 try? await shelf.remove(entryID: entry.id)
             }
-            let allCards = ((try? await cards.cards(bookID: nil)) ?? [])
-                + ((try? await cards.drafts()) ?? [])
-            for card in allCards {
-                try? await cards.deleteCard(cardID: card.id)
-            }
+            // Hard delete: `deleteCard` is a 30-day soft delete, which would
+            // leave card text in the database after "delete all data".
+            try? await cards.eraseAllCards()
             for note in (try? await coachNotes.notes()) ?? [] {
                 try? await coachNotes.remove(id: note.id)
             }

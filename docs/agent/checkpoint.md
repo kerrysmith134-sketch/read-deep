@@ -124,3 +124,12 @@
   `clearAllData` 现在真的删会话与轮次；新增 2 条测试。P2-3 关闭。
 - 验证：**393 + 227 = 620 全绿**；App build SUCCEEDED；UI 测试 `build-for-testing` SUCCEEDED；
   运行态 XCUITest 在本沙箱因 PTY EPERM 无法复跑（只能编译）。
+
+## 2026-12-11 13:45 — 清空数据端到端复核（P2-3 收尾）
+
+- 深挖 P2-3 又发现两处：卡片 30 天软删导致正文残留；清空后下次启动重新播种。
+- 契约：`SessionRepository.eraseAllSessions()`、`CardRepository.eraseAllCards()`（硬删 + cascade）；
+  `AppSettings.demoDataCleared` 持久化，清空后不再播种；新增 `-clearAll` QA 钩子与 1 条 XCUITest。
+- 证据：seeded 4/3/2 → cleared 全 0（含 ReviewEvent）→ relaunch 仍全 0；
+  `build/screens/v05-cleared-relaunch.png`。
+- 测试：**395 + 227 = 622 全绿**；build SUCCEEDED；build-for-testing SUCCEEDED。
