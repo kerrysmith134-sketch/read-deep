@@ -882,6 +882,8 @@ public protocol SessionRepository: Sendable {
     func finish(sessionID: UUID) async throws
     /// Updates the one-line goal; nil or blank clears it.
     func setGoal(_ goal: String?, for sessionID: UUID) async throws
+    /// Hard-deletes every session and its turns. Used by "delete all data".
+    func eraseAll() async throws
 }
 
 public protocol CardRepository: Sendable {

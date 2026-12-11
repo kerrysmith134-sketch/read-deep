@@ -115,3 +115,12 @@
   `fix-dt/`、`fix-settings-ax5/`。
 - **未决**：清空数据仍不删会话/轮次（需 `SessionRepository` 合同变更）；真实 BYOK/iCloud/真机语音未验。
 - **QA 钩子**：`-resetOnboarding`、`-qaBottom`（与 `-screen`/`-empty` 同类，仅测试用）。
+
+## 2026-12-11 12:55 — QA 合并复核 + P2-3 关闭
+
+- 复核：QA 的 3 个提交（`bdd0813`/`a648a81`/`40f3a02`）已在 main 并推送；`backend`/`frontend`/`tests`
+  相对 main 均 0 未合并；工作区干净。
+- 补口：`SessionRepository.eraseAll()` 加入契约并实现（Core Data cascade、内存、Demo），
+  `clearAllData` 现在真的删会话与轮次；新增 2 条测试。P2-3 关闭。
+- 验证：**393 + 227 = 620 全绿**；App build SUCCEEDED；UI 测试 `build-for-testing` SUCCEEDED；
+  运行态 XCUITest 在本沙箱因 PTY EPERM 无法复跑（只能编译）。

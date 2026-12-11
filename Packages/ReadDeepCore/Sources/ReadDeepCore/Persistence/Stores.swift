@@ -248,6 +248,21 @@ public actor ReadDeepStore: ShelfRepository, SessionRepository, CardRepository, 
         }
     }
 
+    public func eraseAll() async throws {
+        try withContext { context in
+            let sessions: [ReadDeepSession] = try fetch(
+                ReadDeepSession.self,
+                entity: "ReadingSession",
+                context: context
+            )
+            for session in sessions {
+                // The turns relationship is cascade-delete, so turns go with it.
+                context.delete(session)
+            }
+            try save(context)
+        }
+    }
+
     // MARK: CardRepository
 
     /// `nil` returns every confirmed, undeleted card; a book id narrows the same
@@ -676,6 +691,11 @@ public actor InMemorySessionRepository: SessionRepository {
         let trimmed = goal?.trimmingCharacters(in: .whitespacesAndNewlines)
         session.goal = (trimmed?.isEmpty ?? true) ? nil : trimmed
         sessions[sessionID] = session
+    }
+
+    public func eraseAll() async throws {
+        sessions.removeAll()
+        storedTurns.removeAll()
     }
 }
 

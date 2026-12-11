@@ -1232,9 +1232,9 @@ final class AppContainer {
             await demo.cards.removeAll()
             await demo.notes.removeAll()
         } else {
-            // No bulk delete in the contracts, so walk the snapshots. Sessions
-            // have no delete entry at all (plan-v0.3 gap B): past transcripts
-            // stay in the database, the reader just stops seeing them.
+            // Sessions are erased first: their transcripts are the most
+            // sensitive rows and "delete all data" must actually delete them.
+            try? await sessions.eraseAll()
             for entry in (try? await shelf.entries()) ?? [] {
                 try? await shelf.remove(entryID: entry.id)
             }
