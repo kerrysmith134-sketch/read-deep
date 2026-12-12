@@ -409,3 +409,20 @@ extension ReadDeepFlowUITests {
         shot("clear-all-empty-relaunch")
     }
 }
+
+extension ReadDeepFlowUITests {
+    /// CloudKit is not enabled in this build; `-cloudKit` forces the attempt so
+    /// the fallback path is exercised. It must keep the local shelf and never
+    /// crash on a missing entitlement.
+    func testCloudKitFallbackKeepsLocalShelf() throws {
+        let app = XCUIApplication()
+        app.launchArguments = ["-cloudKit", "-screen", "shelf"]
+        app.launch()
+        XCTAssertTrue(
+            app.staticTexts["乡土中国"].waitForExistence(timeout: 25),
+            "CloudKit 回退后本地书架没有出现"
+        )
+        XCTAssertFalse(app.staticTexts["书架还是空的"].exists)
+        shot("cloudkit-fallback")
+    }
+}
