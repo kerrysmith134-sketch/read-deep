@@ -8,6 +8,7 @@ import UIKit
 enum AppRoute: Hashable {
     case book(UUID)
     case card(UUID)
+    case weekly
 }
 
 enum ScreenshotScreen: String {
@@ -29,6 +30,7 @@ enum ScreenshotScreen: String {
     // Voice capture (SPEC v0.4). Same views as the app; the recogniser is faked.
     case voice
     case voiceReview
+    case weekly
 }
 
 enum ScreenshotMode {
@@ -568,6 +570,9 @@ final class AppContainer {
             showAddBook = true
         case .archive:
             tab = .archive
+        case .weekly:
+            tab = .archive
+            archivePath = [.weekly]
         case .cardDetail:
             tab = .archive
             if let card = confirmedCards.first {
@@ -1297,6 +1302,34 @@ final class AppContainer {
         archivePath = []
         await refreshAll()
         showToast("演示数据已清空")
+    }
+
+    // MARK: Weekly review
+
+    /// P1: seven local days of already-confirmed cards. Pure aggregation, no
+    /// model call, so it works offline and cannot invent content.
+    func weeklyReviewDocument(now: Date = .now) -> WeeklyReviewDocument {
+        let calendar = Calendar.current
+        let end = calendar.startOfDay(for: now).addingTimeInterval(24 * 60 * 60)
+        let start = end.addingTimeInterval(-7 * 24 * 60 * 60)
+        let cards = confirmedCards.compactMap { card -> WeeklyCard? in
+            let meta = meta(for: card.id)
+            guard meta.createdAt >= start, meta.createdAt < end else { return nil }
+            return WeeklyCard(
+                card: card,
+                bookTitle: meta.bookTitle,
+                confirmedAt: meta.createdAt,
+                stance: meta.stance
+            )
+        }
+        let label = "\(RDDate.day(start)) – \(RDDate.day(end.addingTimeInterval(-1)))"
+        return WeeklyReviewBuilder().build(
+            cards: cards,
+            notes: notes,
+            periodStart: start,
+            periodEnd: end,
+            periodLabel: label
+        )
     }
 
     // MARK: Toast

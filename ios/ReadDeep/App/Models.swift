@@ -273,6 +273,11 @@ enum RDDate {
         return shortFormatter.string(from: date)
     }
 
+    /// Fixed day label, ignoring "今天/昨天" (used for ranges).
+    static func day(_ date: Date) -> String {
+        shortFormatter.string(from: date)
+    }
+
     static func ago(_ date: Date) -> String {
         let days = Calendar.current.dateComponents([.day], from: date, to: .now).day ?? 0
         if days <= 0 { return "今天" }

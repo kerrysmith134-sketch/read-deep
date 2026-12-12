@@ -103,6 +103,8 @@ struct RootView: View {
             BookDetailView(bookID: bookID)
         case .card(let cardID):
             CardDetailView(cardID: cardID)
+        case .weekly:
+            WeeklyReviewView(document: app.weeklyReviewDocument())
         }
     }
 }

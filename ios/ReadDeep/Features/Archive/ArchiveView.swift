@@ -23,6 +23,9 @@ struct ArchiveView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
                 header
+                    .padding(.bottom, 18)
+
+                weeklyEntry
                     .padding(.bottom, 22)
 
                 if !app.confirmedCards.isEmpty {
@@ -72,6 +75,35 @@ struct ArchiveView: View {
             RDSeal(size: 46)
         }
         .padding(.top, 8)
+    }
+
+    // MARK: Weekly review
+
+    private var weeklyEntry: some View {
+        NavigationLink(value: AppRoute.weekly) {
+            HStack(spacing: 12) {
+                RDIcon(name: .archive, size: 16, lineWidth: 1.6)
+                    .foregroundStyle(RDColor.accent)
+                VStack(alignment: .leading, spacing: 3) {
+                    Text("本周回看")
+                        .font(RDFont.uiBody)
+                        .foregroundStyle(RDColor.ink)
+                    Text("\(app.weeklyReviewDocument().cards.count) 张卡 · 只在本机生成")
+                        .font(RDFont.uiTiny)
+                        .foregroundStyle(RDColor.faint)
+                }
+                Spacer()
+                RDIcon(name: .chevronRight, size: 13, lineWidth: 1.7)
+                    .foregroundStyle(RDColor.faint)
+            }
+            .padding(14)
+            .background(
+                RoundedRectangle(cornerRadius: RDRadius.md, style: .continuous)
+                    .fill(RDColor.surface)
+            )
+        }
+        .buttonStyle(RDPressStyle(scale: 0.997))
+        .accessibilityIdentifier("archive.weekly")
     }
 
     // MARK: Filters

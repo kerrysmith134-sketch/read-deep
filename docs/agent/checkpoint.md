@@ -191,3 +191,11 @@
   `createdAt < cutoff` 硬删，内存/Demo 同步并把 `turnCount` 修正；App 启动时执行一次。
 - 测试：默认窗口、内存/Store 只删过期、保留边界（cutoff+1s）、会话本身保留、on-disk 重开。
 - 隐私页与隐私政策更新：会话轮次 90 天后本机删除；分析与安全事件保留期仍未实现，保持不承诺。
+
+## 2026-12-12 — 周复盘 P1（纯本地聚合）
+
+- Core：`WeeklyCard`/`WeeklyReviewDocument`/`WeeklyReviewBuilder`；按 7 天窗口过滤、按确认时间倒序，
+  统计入档/书/改看法/没想明白/已应用，规则生成 ≤3 个问题，Markdown 输出；**不调用模型、不打分**。
+  7 条测试（空周、过滤排序、计数、问题规则、Markdown、偏好开关、确定性）。
+- App：档案页顶部「本周回看」入口；`AppRoute.weekly` + `WeeklyReviewView`；`-screen weekly` 截图路由。
+- 验证：**424 + 227 = 651 全绿**；build SUCCEEDED；截图 `build/screens/v05-weekly.png`。

@@ -426,3 +426,16 @@ extension ReadDeepFlowUITests {
         shot("cloudkit-fallback")
     }
 }
+
+extension ReadDeepFlowUITests {
+    /// P1 weekly review is pure local aggregation; it must render even offline.
+    func testWeeklyReviewRendersLocalSummary() throws {
+        let app = XCUIApplication()
+        app.launchArguments = ["-screen", "weekly"]
+        app.launch()
+        XCTAssertTrue(app.staticTexts["本周回看"].firstMatch.waitForExistence(timeout: 25))
+        XCTAssertTrue(app.staticTexts["这周的卡"].exists)
+        XCTAssertTrue(app.staticTexts["下周可以接着问"].exists)
+        shot("weekly-review")
+    }
+}
