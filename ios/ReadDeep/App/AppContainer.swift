@@ -639,7 +639,20 @@ final class AppContainer {
         confirmedCards = (try? await cards.cards(bookID: nil)) ?? []
         drafts = (try? await cards.drafts()) ?? []
         notes = (try? await coachNotes.notes()) ?? []
+        await hydrateReviewStances()
         writeExportFile()
+    }
+
+    /// Reviews live in the store; the UI reads them through app-side metadata.
+    /// Without this, stances (and the weekly review) reset on every launch.
+    private func hydrateReviewStances() async {
+        for card in confirmedCards {
+            guard let latest = try? await cards.reviews(of: card.id).first else { continue }
+            var meta = meta(for: card.id)
+            meta.stance = latest.stance
+            if let note = latest.note { meta.reviewNote = note }
+            cardMeta[card.id] = meta
+        }
     }
 
     /// Applies the in-run chapter overlay (see `chapterOverlay`). The store's

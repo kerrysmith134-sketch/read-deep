@@ -329,6 +329,31 @@ public struct CardDraftValidation: Sendable, Equatable {
 
 // MARK: - Review stance
 
+public struct CardReviewRecord: Identifiable, Sendable, Equatable {
+    public var id: UUID
+    public var cardID: UUID
+    public var versionID: UUID
+    public var stance: ReviewStance
+    public var note: String?
+    public var createdAt: Date
+
+    public init(
+        id: UUID = UUID(),
+        cardID: UUID,
+        versionID: UUID,
+        stance: ReviewStance,
+        note: String? = nil,
+        createdAt: Date = Date()
+    ) {
+        self.id = id
+        self.cardID = cardID
+        self.versionID = versionID
+        self.stance = stance
+        self.note = note
+        self.createdAt = createdAt
+    }
+}
+
 public enum ReviewStance: String, Codable, CaseIterable, Sendable, Equatable {
     case agree
     case changed
@@ -901,6 +926,8 @@ public protocol CardRepository: Sendable {
     func editCard(cardID: UUID, with content: CardSnapshot, deviceID: String) async throws -> CardSnapshot
     func versions(of cardID: UUID) async throws -> [CardVersionSnapshot]
     func review(cardID: UUID, versionID: UUID, stance: ReviewStance, note: String?) async throws
+    /// Newest first. Empty when the card was never reviewed.
+    func reviews(of cardID: UUID) async throws -> [CardReviewRecord]
     func deleteCard(cardID: UUID) async throws
     /// Hard-deletes every card, draft, version and review (no 30-day recovery).
     /// Used by "delete all data", where a soft delete would keep the text.

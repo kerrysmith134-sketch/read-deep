@@ -6,9 +6,11 @@ import Foundation
 /// and a parent pointer, mirroring SPEC §3.11.
 actor DemoCardRepository: CardRepository {
     struct ReviewRecord: Sendable, Equatable {
+        var id: UUID
         var versionID: UUID
         var stance: ReviewStance
         var note: String?
+        var createdAt: Date
     }
 
     private struct Stored {
@@ -107,7 +109,27 @@ actor DemoCardRepository: CardRepository {
     }
 
     func review(cardID: UUID, versionID: UUID, stance: ReviewStance, note: String?) async throws {
-        reviews[cardID] = ReviewRecord(versionID: versionID, stance: stance, note: note)
+        reviews[cardID] = ReviewRecord(
+            id: UUID(),
+            versionID: versionID,
+            stance: stance,
+            note: note,
+            createdAt: Date()
+        )
+    }
+
+    func reviews(of cardID: UUID) async throws -> [CardReviewRecord] {
+        guard let record = reviews[cardID] else { return [] }
+        return [
+            CardReviewRecord(
+                id: record.id,
+                cardID: cardID,
+                versionID: record.versionID,
+                stance: record.stance,
+                note: record.note,
+                createdAt: record.createdAt
+            )
+        ]
     }
 
     func deleteCard(cardID: UUID) async throws {

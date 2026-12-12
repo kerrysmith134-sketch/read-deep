@@ -492,6 +492,33 @@ public actor ReadDeepStore: ShelfRepository, SessionRepository, CardRepository, 
         }
     }
 
+    public func reviews(of cardID: UUID) async throws -> [CardReviewRecord] {
+        try withContext { context in
+            let events: [ReadDeepReviewEvent] = try fetch(
+                ReadDeepReviewEvent.self,
+                entity: "ReviewEvent",
+                context: context,
+                predicate: NSPredicate(format: "cardID == %@", cardID.uuidString),
+                sort: [NSSortDescriptor(key: "createdAt", ascending: false)]
+            )
+            return events.compactMap { event in
+                guard
+                    let id = UUID(uuidString: event.id),
+                    let version = UUID(uuidString: event.versionID),
+                    let stance = ReviewStance(rawValue: event.stance)
+                else { return nil }
+                return CardReviewRecord(
+                    id: id,
+                    cardID: cardID,
+                    versionID: version,
+                    stance: stance,
+                    note: event.note,
+                    createdAt: event.createdAt
+                )
+            }
+        }
+    }
+
     public func deleteCard(cardID: UUID) async throws {
         try withContext { context -> Void in
             guard let card = try findCard(id: cardID, context: context) else { return }
@@ -830,10 +857,12 @@ public actor InMemoryCardRepository: CardRepository {
     }
 
     private struct Review {
+        var id: UUID
         var cardID: UUID
         var versionID: UUID
         var stance: ReviewStance
         var note: String?
+        var createdAt: Date
     }
 
     private static let localDeviceID = "local"
@@ -933,7 +962,32 @@ public actor InMemoryCardRepository: CardRepository {
     }
 
     public func review(cardID: UUID, versionID: UUID, stance: ReviewStance, note: String?) async throws {
-        reviews.append(Review(cardID: cardID, versionID: versionID, stance: stance, note: note))
+        reviews.append(
+            Review(
+                id: UUID(),
+                cardID: cardID,
+                versionID: versionID,
+                stance: stance,
+                note: note,
+                createdAt: Date()
+            )
+        )
+    }
+
+    public func reviews(of cardID: UUID) async throws -> [CardReviewRecord] {
+        reviews
+            .filter { $0.cardID == cardID }
+            .sorted { $0.createdAt > $1.createdAt }
+            .map {
+                CardReviewRecord(
+                    id: $0.id,
+                    cardID: $0.cardID,
+                    versionID: $0.versionID,
+                    stance: $0.stance,
+                    note: $0.note,
+                    createdAt: $0.createdAt
+                )
+            }
     }
 
     public func deleteCard(cardID: UUID) async throws {

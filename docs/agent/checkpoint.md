@@ -199,3 +199,10 @@
   7 条测试（空周、过滤排序、计数、问题规则、Markdown、偏好开关、确定性）。
 - App：档案页顶部「本周回看」入口；`AppRoute.weekly` + `WeeklyReviewView`；`-screen weekly` 截图路由。
 - 验证：**424 + 227 = 651 全绿**；build SUCCEEDED；截图 `build/screens/v05-weekly.png`。
+
+## 2026-12-12 — 四态表态可读（周复盘跨重启）
+- `CardReviewRecord` + `CardRepository.reviews(of:)`（Core Data / 内存 / Demo 三实现，newest-first）。
+- App 在 `refreshAll` 后回填 `cardMeta.stance`/`reviewNote`，卡片详情与周复盘的「改看法/没想明白」
+  不再随重启归零。
+- 测试：4 条（内存顺序与字段、on-disk 重开、无表态为空、周复盘读取落库 stance）。
+- 测试总数：**428 + 227 = 655 全绿**；build SUCCEEDED。
