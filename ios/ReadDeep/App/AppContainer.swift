@@ -370,6 +370,10 @@ final class AppContainer {
         if ProcessInfo.processInfo.arguments.contains("-clearAll") {
             await clearAllData()
         }
+        // PRD v0.5.3 §5.4: transcripts expire after 90 days, locally.
+        _ = try? await sessions.pruneTurns(
+            olderThan: RetentionPolicy.default.turnCutoff(now: .now)
+        )
         await refreshAll()
         isBooting = false
         Task { await self.refreshSyncStatus() }

@@ -58,6 +58,24 @@ actor DemoSessionRepository: SessionRepository {
         turnsBySession.removeAll()
     }
 
+    func pruneTurns(olderThan cutoff: Date) async throws -> Int {
+        var removed = 0
+        var keptBySession: [UUID: [TurnSnapshot]] = [:]
+        for (sessionID, turns) in turnsBySession {
+            let kept = turns.filter { $0.createdAt >= cutoff }
+            removed += turns.count - kept.count
+            keptBySession[sessionID] = kept
+        }
+        turnsBySession = keptBySession
+        for (sessionID, kept) in keptBySession {
+            if var session = sessions[sessionID] {
+                session.turnCount = kept.count
+                sessions[sessionID] = session
+            }
+        }
+        return removed
+    }
+
     func removeAll() {
         sessions.removeAll()
         turnsBySession.removeAll()

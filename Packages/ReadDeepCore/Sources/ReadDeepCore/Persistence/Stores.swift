@@ -335,6 +335,22 @@ public actor ReadDeepStore: ShelfRepository, SessionRepository, CardRepository, 
         }
     }
 
+    public func pruneTurns(olderThan cutoff: Date) async throws -> Int {
+        try withContext { context -> Int in
+            let expired: [ReadDeepTurn] = try fetch(
+                ReadDeepTurn.self,
+                entity: "Turn",
+                context: context,
+                predicate: NSPredicate(format: "createdAt < %@", cutoff as NSDate)
+            )
+            for turn in expired {
+                context.delete(turn)
+            }
+            try save(context)
+            return expired.count
+        }
+    }
+
     // MARK: CardRepository
 
     /// `nil` returns every confirmed, undeleted card; a book id narrows the same
@@ -786,6 +802,24 @@ public actor InMemorySessionRepository: SessionRepository {
     public func eraseAllSessions() async throws {
         sessions.removeAll()
         storedTurns.removeAll()
+    }
+
+    public func pruneTurns(olderThan cutoff: Date) async throws -> Int {
+        var removed = 0
+        var keptBySession: [UUID: [TurnSnapshot]] = [:]
+        for (sessionID, turns) in storedTurns {
+            let kept = turns.filter { $0.createdAt >= cutoff }
+            removed += turns.count - kept.count
+            keptBySession[sessionID] = kept
+        }
+        storedTurns = keptBySession
+        for (sessionID, kept) in keptBySession {
+            if var session = sessions[sessionID] {
+                session.turnCount = kept.count
+                sessions[sessionID] = session
+            }
+        }
+        return removed
     }
 }
 

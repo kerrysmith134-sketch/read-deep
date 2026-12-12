@@ -184,3 +184,10 @@
   书架 4 本 / 第 4 章 / 1 张卡仍在，无崩溃（`build/screens/v05-cloudkit-fallback.png`）。
 - 新增 UI 用例 `testCloudKitFallbackKeepsLocalShelf`（编译通过；本沙箱 PTY 禁跑）。
 - 测试：**413 + 227 = 640 全绿**；build 成功。
+
+## 2026-12-12 — 90 天轮次保留（PRD §5.4）
+
+- Core：`RetentionPolicy`（90 天）、`SessionRepository.pruneTurns(olderThan:)`；Core Data 按
+  `createdAt < cutoff` 硬删，内存/Demo 同步并把 `turnCount` 修正；App 启动时执行一次。
+- 测试：默认窗口、内存/Store 只删过期、保留边界（cutoff+1s）、会话本身保留、on-disk 重开。
+- 隐私页与隐私政策更新：会话轮次 90 天后本机删除；分析与安全事件保留期仍未实现，保持不承诺。

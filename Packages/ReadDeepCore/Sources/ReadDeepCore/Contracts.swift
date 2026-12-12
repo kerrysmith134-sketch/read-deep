@@ -886,6 +886,9 @@ public protocol SessionRepository: Sendable {
     func setGoal(_ goal: String?, for sessionID: UUID) async throws
     /// Hard-deletes every session and its turns. Used by "delete all data".
     func eraseAllSessions() async throws
+    /// Hard-deletes turns created before `cutoff` and returns how many were
+    /// removed. Sessions stay; only the expired transcript is lost.
+    func pruneTurns(olderThan cutoff: Date) async throws -> Int
 }
 
 public protocol CardRepository: Sendable {
