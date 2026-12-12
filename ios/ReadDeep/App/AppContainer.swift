@@ -207,6 +207,7 @@ final class AppContainer {
     private(set) var confirmedCards: [CardSnapshot] = []
     private(set) var drafts: [CardSnapshot] = []
     private(set) var notes: [CoachNoteSnapshot] = []
+    private(set) var analytics: any EventLogging = InMemoryAnalytics()
     /// Display-only card metadata (book/chapter/sources/review). Core has no
     /// fields for these, so they live in memory for this run; `card.bookID` is
     /// preferred whenever the store can carry it back.
@@ -214,6 +215,7 @@ final class AppContainer {
     private(set) var versionsByCard: [UUID: [CardVersionSnapshot]] = [:]
     private(set) var exportURL: URL?
     private(set) var exportJSONURL: URL?
+    private(set) var diagnosticsURL: URL?
     private let exportService = ExportService()
 
     private(set) var syncStatus: SyncStatus = .unknown
@@ -365,6 +367,10 @@ final class AppContainer {
         isBooting = true
         loadStoredKey()
         await openStore()
+        await analytics.log(.appOpen, props: ["provider": selectedProviderID])
+        _ = await analytics.prune(
+            olderThan: Date().addingTimeInterval(-RetentionPolicy.default.analyticsRetention)
+        )
         await KeychainProbe.runIfRequested()
         if !ProcessInfo.processInfo.arguments.contains("-empty") {
             await seedIfNeeded()
@@ -395,6 +401,7 @@ final class AppContainer {
         sessions = handle.sessions
         cards = handle.cards
         coachNotes = handle.notes
+        analytics = handle.analytics
         storeBackend = handle.backend
         supportDirectory = handle.supportDirectory
         databaseURL = handle.databaseURL
@@ -640,7 +647,7 @@ final class AppContainer {
         drafts = (try? await cards.drafts()) ?? []
         notes = (try? await coachNotes.notes()) ?? []
         await hydrateReviewStances()
-        writeExportFile()
+        await writeExportFile()
     }
 
     /// Reviews live in the store; the UI reads them through app-side metadata.
@@ -665,7 +672,7 @@ final class AppContainer {
         return copy
     }
 
-    private func writeExportFile() {
+    private func writeExportFile() async {
         let document = exportDocument()
 
         let markdownURL = FileManager.default.temporaryDirectory
@@ -685,6 +692,45 @@ final class AppContainer {
         } catch {
             exportJSONURL = nil
         }
+
+        let events = await analytics.all()
+        if let data = AnalyticsDiagnostics.exportJSON(events) {
+            let url = FileManager.default.temporaryDirectory
+                .appendingPathComponent("读透-诊断事件.json")
+            do {
+                try data.write(to: url, options: .atomic)
+                diagnosticsURL = url
+            } catch {
+                diagnosticsURL = nil
+            }
+        } else {
+            diagnosticsURL = nil
+        }
+    }
+
+    private static func errorCode(for error: Error) -> String {
+        if let llm = error as? LLMError {
+            switch llm {
+            case .unauthorized: return "unauthorized"
+            case .insufficientBalance: return "balance"
+            case .rateLimited: return "rate_limited"
+            case .server: return "server"
+            case .network: return "network"
+            case .timeout: return "timeout"
+            case .cancelled: return "cancelled"
+            case .invalidResponse: return "invalid_response"
+            }
+        }
+        if let core = error as? CoreError {
+            switch core {
+            case .invalidContext: return "invalid_context"
+            case .notImplemented: return "not_implemented"
+            case .decodingFailed: return "decoding"
+            case .limitReached: return "limit"
+            case .cloudKitUnavailable: return "cloudkit"
+            }
+        }
+        return "unknown"
     }
 
     // MARK: Lookup
@@ -874,6 +920,7 @@ final class AppContainer {
             stage: .retell
         )
         try? await sessions.append(opening, to: created.id)
+        await analytics.log(.sessionStart, props: ["mode": profile.mode?.rawValue ?? "none"])
         activeSession = ActiveSession(snapshot: created, book: book, goal: "")
         sessionTurns = [opening]
         sessionStage = .retell
@@ -920,7 +967,9 @@ final class AppContainer {
             let result = try await coach.respond(context: context, candidates: plan.moves)
             await reveal(result)
             await completeCoachTurn(result, active: active)
+            await analytics.log(.turnSent, props: ["model": modelName, "outcome": "ok"])
         } catch {
+            await analytics.log(.aiError, props: ["error_code": Self.errorCode(for: error), "model": modelName])
             showToast(Self.message(for: error))
         }
 
@@ -1127,6 +1176,7 @@ final class AppContainer {
             presentedDraft = nil
             tab = .archive
             archivePath = []
+            await analytics.log(.cardConfirm, props: ["stage": sessionStage.rawValue])
             await refreshAll()
             showToast("已入档 · 第 \(card.version) 版")
             return true

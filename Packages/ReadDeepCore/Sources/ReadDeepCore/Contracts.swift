@@ -994,4 +994,48 @@ public struct AnalyticsRecord: Codable, Sendable, Equatable {
 public protocol EventLogging: Sendable {
     func log(_ name: AnalyticsEventName, props: [String: String]) async
     func all() async -> [AnalyticsRecord]
+    /// Hard-deletes events older than `cutoff`; returns how many went.
+    func prune(olderThan cutoff: Date) async -> Int
+}
+
+/// PRD v0.5.3 §9.1: props are a fixed whitelist, short values, ≤1 KB total.
+public enum AnalyticsSanitizer {
+    public static let allowedPropKeys: Set<String> = [
+        "error_code", "model", "latency_bucket", "duration_bucket", "outcome",
+        "provider", "mode", "reason", "stage",
+    ]
+    public static let maxValueLength = 64
+    public static let maxPayloadBytes = 1024
+
+    public static func sanitize(_ props: [String: String]) -> [String: String] {
+        var result: [String: String] = [:]
+        for (key, value) in props where allowedPropKeys.contains(key) {
+            result[key] = String(value.prefix(maxValueLength))
+        }
+        let bytes = (try? JSONSerialization.data(withJSONObject: result, options: [.sortedKeys]))?.count ?? 0
+        return bytes > maxPayloadBytes ? [:] : result
+    }
+}
+
+public enum AnalyticsDiagnostics {
+    /// Deterministic, pretty JSON for the user-triggered diagnostics export.
+    public static func exportJSON(_ records: [AnalyticsRecord]) -> Data? {
+        let sorted = records.sorted { $0.createdAt < $1.createdAt }
+        let payload: [String: Any] = [
+            "schemaVersion": 1,
+            "exportedAt": ISO8601DateFormatter().string(from: Date()),
+            "events": sorted.map { record in
+                [
+                    "name": record.name.rawValue,
+                    "props": record.props,
+                    "schemaVersion": record.schemaVersion,
+                    "createdAt": ISO8601DateFormatter().string(from: record.createdAt),
+                ] as [String: Any]
+            },
+        ]
+        return try? JSONSerialization.data(
+            withJSONObject: payload,
+            options: [.prettyPrinted, .sortedKeys]
+        )
+    }
 }

@@ -126,6 +126,15 @@ final class ReadDeepReviewEvent: NSManagedObject {
     @NSManaged var createdAt: Date
 }
 
+@objc(ReadDeepAnalyticsEvent)
+final class ReadDeepAnalyticsEvent: NSManagedObject {
+    @NSManaged var id: String
+    @NSManaged var name: String
+    @NSManaged var propsJSON: String
+    @NSManaged var schemaVersion: Int32
+    @NSManaged var createdAt: Date
+}
+
 @objc(ReadDeepCoachNote)
 final class ReadDeepCoachNote: NSManagedObject {
     @NSManaged var id: String
@@ -362,8 +371,13 @@ enum ReadDeepModel {
         cards.properties = cards.properties + [cardVersions]
         versions.properties = versions.properties + [versionCard]
 
+        let analytics = entity("AnalyticsEvent", ReadDeepAnalyticsEvent.self, attributes: [
+            string("id"), string("name"), string("propsJSON", default: "{}"),
+            int("schemaVersion", default: 1), date("createdAt"),
+        ])
+
         let model = NSManagedObjectModel()
-        model.entities = [books, shelfEntries, sessions, turns, cards, versions, reviews, notes]
+        model.entities = [books, shelfEntries, sessions, turns, cards, versions, reviews, notes, analytics]
         return model
     }
 

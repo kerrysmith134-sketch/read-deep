@@ -206,3 +206,13 @@
   不再随重启归零。
 - 测试：4 条（内存顺序与字段、on-disk 重开、无表态为空、周复盘读取落库 stance）。
 - 测试总数：**428 + 227 = 655 全绿**；build SUCCEEDED。
+
+## 2026-12-12 — 本地诊断事件落库（13 个月）
+- 模型新增 `AnalyticsEvent`（id/name/propsJSON/schemaVersion/createdAt，均有默认值，CloudKit 审计通过）。
+- `ReadDeepStore` 遵循 `EventLogging`：白名单/64 字/≤1KB 清洗后落库；`all()` 升序；`prune(olderThan:)`
+  硬删；App 启动记录 `app_open`、会话/发送/入档/错误事件，并清理 13 个月前事件。
+- 设置页新增「导出诊断事件」（仅事件名与白名单字段）。
+- **修掉迁移问题**：新增实体后旧 SQLite 打不开会静默降级；已为本地与 CloudKit 打开路径加
+  `NSMigratePersistentStoresAutomatically` + `NSInferMappingModelAutomatically`，旧库自动升级。
+- 证据：app_open 跨两次启动累积为 2 行；诊断文件 2 条；shelf 4 本未丢。
+- 测试：**433 + 227 = 660 全绿**。

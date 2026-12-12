@@ -57,6 +57,8 @@ struct SettingsView: View {
                         RDDivider(inset: 58)
                         exportJSONRow
                         RDDivider(inset: 58)
+                        diagnosticsRow
+                        RDDivider(inset: 58)
                         NavigationLink {
                             PrivacyView()
                         } label: {
@@ -696,6 +698,38 @@ struct SettingsView: View {
         }
     }
 
+    private var diagnosticsRow: some View {
+        Group {
+            if let url = app.diagnosticsURL {
+                ShareLink(
+                    item: url,
+                    subject: Text("读透诊断事件"),
+                    message: Text("只有事件名和白名单字段，不含对话内容")
+                ) {
+                    settingsRow(
+                        icon: .lock,
+                        title: "导出诊断事件",
+                        detail: "事件名 + 白名单字段，不含内容"
+                    ) {
+                        RDIcon(name: .chevronRight, size: 13, lineWidth: 1.7)
+                            .foregroundStyle(RDColor.faint)
+                    }
+                }
+                .buttonStyle(RDPressStyle(scale: 0.997))
+                .accessibilityIdentifier("settings.diagnostics")
+            } else {
+                settingsRow(
+                    icon: .lock,
+                    title: "导出诊断事件",
+                    detail: "正在准备文件…"
+                ) {
+                    EmptyView()
+                }
+                .opacity(0.5)
+            }
+        }
+    }
+
     // MARK: Rows
 
     private func rowIcon(_ icon: RDIconName, tint: Color = RDColor.muted) -> some View {
@@ -779,7 +813,7 @@ struct PrivacyView: View {
         ("01", "我不看你的书", "读透不存非公版全文，也不要求你上传。你写下的只是转述、例子，和一个位置。"),
         ("02", "AI 看得到什么", "当前会话里你说的话，以及你允许带入的少量旧卡和陪读偏好。它看不到书的原文，也不会假装看过。"),
         ("03", "对话会发给谁", "只发给你在设置里选择的模型供应商，用它自己的额度。读透没有自己的服务器，也不转存对话；供应商如何处理，以它的条款为准。"),
-        ("04", "数据在哪里", "当前版本只存在这台设备（本地 SQLite）。启用 iCloud 后同步到你的私有库；未登录时全部功能照样可用。会话轮次 90 天后在本机删除。"),
+        ("04", "数据在哪里", "当前版本只存在这台设备（本地 SQLite）。启用 iCloud 后同步到你的私有库；未登录时全部功能照样可用。会话轮次 90 天后在本机删除；诊断事件只记事件名与白名单字段，13 个月后删除。"),
         ("05", "语音怎么处理", "只有你点麦克风才会启动；优先在本机识别，音频不保存，转写要你确认后才发送。拒绝权限就继续打字。"),
         ("06", "你能做什么", "随时关掉偏好、导出卡片、删除全部数据。删除会连同会话、卡片版本、执行记录和本机保存的 Key 一起删掉。")
     ]

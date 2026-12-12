@@ -11,7 +11,7 @@ import Foundation
 
 /// Core Data backed store. Uses a programmatic `NSManagedObjectModel`
 /// (ReadDeepModel) so the model can be unit-tested without Xcode resources.
-public actor ReadDeepStore: ShelfRepository, SessionRepository, CardRepository, CoachNoteRepository {
+public actor ReadDeepStore: ShelfRepository, SessionRepository, CardRepository, CoachNoteRepository, EventLogging {
     public enum Mode: Sendable {
         case inMemory
         case onDisk(url: URL)
@@ -33,6 +33,8 @@ public actor ReadDeepStore: ShelfRepository, SessionRepository, CardRepository, 
             )
             let description = NSPersistentStoreDescription(url: url)
             description.type = NSSQLiteStoreType
+            description.shouldMigrateStoreAutomatically = true
+            description.shouldInferMappingModelAutomatically = true
             description.setOption(true as NSNumber, forKey: NSPersistentHistoryTrackingKey)
             description.setOption(
                 true as NSNumber,
@@ -70,7 +72,10 @@ public actor ReadDeepStore: ShelfRepository, SessionRepository, CardRepository, 
             ofType: storeType,
             configurationName: nil,
             at: storeURL,
-            options: nil
+            options: [
+                NSMigratePersistentStoresAutomaticallyOption: true,
+                NSInferMappingModelAutomaticallyOption: true,
+            ]
         )
 
         let context = NSManagedObjectContext(concurrencyType: .privateQueueConcurrencyType)
@@ -723,6 +728,62 @@ public actor ReadDeepStore: ShelfRepository, SessionRepository, CardRepository, 
         }
         return json
     }
+    // MARK: EventLogging
+
+    public func log(_ name: AnalyticsEventName, props: [String: String]) async {
+        let sanitized = AnalyticsSanitizer.sanitize(props)
+        let propsJSON = (try? JSONSerialization.data(withJSONObject: sanitized, options: [.sortedKeys]))
+            .flatMap { String(data: $0, encoding: .utf8) } ?? "{}"
+        try? withContext { context -> Void in
+            let event = try insert(ReadDeepAnalyticsEvent.self, entity: "AnalyticsEvent", context: context)
+            event.id = UUID().uuidString
+            event.name = name.rawValue
+            event.propsJSON = propsJSON
+            event.schemaVersion = 1
+            event.createdAt = Date()
+            try save(context)
+        }
+    }
+
+    public func all() async -> [AnalyticsRecord] {
+        (try? withContext { context -> [AnalyticsRecord] in
+            let events: [ReadDeepAnalyticsEvent] = try fetch(
+                ReadDeepAnalyticsEvent.self,
+                entity: "AnalyticsEvent",
+                context: context,
+                sort: [NSSortDescriptor(key: "createdAt", ascending: true)]
+            )
+            return events.compactMap { event in
+                guard
+                    let name = AnalyticsEventName(rawValue: event.name),
+                    let id = UUID(uuidString: event.id)
+                else { return nil }
+                let props = (event.propsJSON.data(using: .utf8))
+                    .flatMap { try? JSONDecoder().decode([String: String].self, from: $0) } ?? [:]
+                return AnalyticsRecord(
+                    id: id,
+                    name: name,
+                    props: props,
+                    schemaVersion: Int(event.schemaVersion),
+                    createdAt: event.createdAt
+                )
+            }
+        }) ?? []
+    }
+
+    public func prune(olderThan cutoff: Date) async -> Int {
+        (try? withContext { context -> Int in
+            let expired: [ReadDeepAnalyticsEvent] = try fetch(
+                ReadDeepAnalyticsEvent.self,
+                entity: "AnalyticsEvent",
+                context: context,
+                predicate: NSPredicate(format: "createdAt < %@", cutoff as NSDate)
+            )
+            for event in expired { context.delete(event) }
+            try save(context)
+            return expired.count
+        }) ?? 0
+    }
 }
 
 // MARK: - In-memory doubles
@@ -1029,25 +1090,19 @@ public actor InMemoryCoachNoteRepository: CoachNoteRepository {
 }
 
 public actor InMemoryAnalytics: EventLogging {
-    /// PRD v0.5.3 §9.1 whitelist: no content, no book titles, no keys.
-    private static let allowedPropKeys: Set<String> = [
-        "error_code", "model", "latency_bucket", "duration_bucket", "outcome",
-        "provider", "mode", "reason", "stage",
-    ]
-
     private var records: [AnalyticsRecord] = []
 
     public init() {}
 
     public func log(_ name: AnalyticsEventName, props: [String: String]) async {
-        let sanitized = props.reduce(into: [String: String]()) { result, pair in
-            guard Self.allowedPropKeys.contains(pair.key) else { return }
-            result[pair.key] = String(pair.value.prefix(64))
-        }
-        records.append(AnalyticsRecord(name: name, props: sanitized))
+        records.append(AnalyticsRecord(name: name, props: AnalyticsSanitizer.sanitize(props)))
     }
 
-    public func all() async -> [AnalyticsRecord] {
-        records
+    public func all() async -> [AnalyticsRecord] { records }
+
+    public func prune(olderThan cutoff: Date) async -> Int {
+        let before = records.count
+        records.removeAll { $0.createdAt < cutoff }
+        return before - records.count
     }
 }
