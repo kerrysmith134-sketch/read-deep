@@ -1025,6 +1025,8 @@ final class AppContainer {
                 return "这个能力还没接上（演示模式），可以先换个说法继续。"
             case .decodingFailed, .limitReached:
                 return "这一次没接上，再发一次就好。"
+            case .cloudKitUnavailable:
+                return "这台设备暂时用不了 iCloud 同步，数据先留在本机。"
             }
         }
         if let llm = error as? LLMError {

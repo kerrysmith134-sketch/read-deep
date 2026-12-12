@@ -164,3 +164,14 @@
   `coach-v1` prompt、move 在候选内、无兜底；请求头 `Bearer test-key`、`stream=true`、
   `response_format=json_object`；prompt 不含书名。
 - 测试：**410 + 227 = 637 全绿**（无 env 时该用例自动跳过）。
+
+## 2026-12-12 — CloudKit 容器模式骨架（仍然未启用）
+
+- `ReadDeepStore.Mode.cloudKit(containerIdentifier:url:)`：`NSPersistentCloudKitContainer` +
+  history tracking + remote-change 通知 + 私有库描述。
+- **失败关闭**：macOS 用 `SecTaskCopyValueForEntitlement` 读自身 iCloud entitlement；iOS 依赖
+  `ReadDeepCloudKitEnabled` 构建开关。缺权限时抛 `CoreError.cloudKitUnavailable`，
+  不构造容器（避免上次 `CKContainer` 的 ObjC 异常闪退）。
+- 新增 3 条测试：无 entitlement 拒绝启动且不落盘、空容器名拒绝、`.onDisk` 不受影响。
+- 测试：**413 + 227 = 640 全绿**；App build 成功 + 隐私清单校验通过。
+- App 尚未切换到该模式（等团队/容器）；文档已更新启用步骤。

@@ -15,12 +15,43 @@ public actor ReadDeepStore: ShelfRepository, SessionRepository, CardRepository, 
     public enum Mode: Sendable {
         case inMemory
         case onDisk(url: URL)
+        /// CloudKit private database. Requires the iCloud entitlement and the
+        /// container to exist; throws `CoreError.cloudKitUnavailable` instead of
+        /// touching CloudKit when the build cannot use it.
+        case cloudKit(containerIdentifier: String, url: URL)
     }
 
     private let managedContext: NSManagedObjectContext
     private let coordinator: NSPersistentStoreCoordinator
 
     public init(mode: Mode = .inMemory) async throws {
+        if case let .cloudKit(containerIdentifier, url) = mode {
+            try Self.requireCloudKitEntitlement(containerIdentifier)
+            let container = NSPersistentCloudKitContainer(
+                name: "ReadDeep",
+                managedObjectModel: ReadDeepModel.make()
+            )
+            let description = NSPersistentStoreDescription(url: url)
+            description.type = NSSQLiteStoreType
+            description.setOption(true as NSNumber, forKey: NSPersistentHistoryTrackingKey)
+            description.setOption(
+                true as NSNumber,
+                forKey: NSPersistentStoreRemoteChangeNotificationPostOptionKey
+            )
+            description.cloudKitContainerOptions = NSPersistentCloudKitContainerOptions(
+                containerIdentifier: containerIdentifier
+            )
+            container.persistentStoreDescriptions = [description]
+
+            try await Self.loadCloudKitContainer(container)
+
+            let context = container.newBackgroundContext()
+            context.mergePolicy = NSMergePolicy(merge: .mergeByPropertyObjectTrumpMergePolicyType)
+            self.coordinator = container.persistentStoreCoordinator
+            self.managedContext = context
+            return
+        }
+
         let coordinator = NSPersistentStoreCoordinator(managedObjectModel: ReadDeepModel.make())
         let storeType: String
         let storeURL: URL?
@@ -31,6 +62,9 @@ public actor ReadDeepStore: ShelfRepository, SessionRepository, CardRepository, 
         case .onDisk(let url):
             storeType = NSSQLiteStoreType
             storeURL = url
+        case .cloudKit:
+            // Handled by the early return above.
+            throw CoreError.cloudKitUnavailable("CloudKit mode was not provisioned")
         }
         try coordinator.addPersistentStore(
             ofType: storeType,
@@ -43,6 +77,44 @@ public actor ReadDeepStore: ShelfRepository, SessionRepository, CardRepository, 
         context.persistentStoreCoordinator = coordinator
         self.coordinator = coordinator
         self.managedContext = context
+    }
+
+    // MARK: CloudKit provisioning
+
+    private static func requireCloudKitEntitlement(_ containerIdentifier: String) throws {
+        guard !containerIdentifier.trimmingCharacters(in: .whitespaces).isEmpty else {
+            throw CoreError.cloudKitUnavailable("empty CloudKit container identifier")
+        }
+        #if os(macOS)
+        guard CloudKitEntitlements.isEntitled(for: containerIdentifier) else {
+            throw CoreError.cloudKitUnavailable(
+                "missing iCloud entitlement for \(containerIdentifier)"
+            )
+        }
+        #else
+        // iOS cannot read its own entitlements; the build flag ships together
+        // with them, so it is the closest available guard. A load error below
+        // is still surfaced as cloudKitUnavailable instead of a crash.
+        guard Bundle.main.object(forInfoDictionaryKey: "ReadDeepCloudKitEnabled") as? Bool == true else {
+            throw CoreError.cloudKitUnavailable("ReadDeepCloudKitEnabled is off")
+        }
+        #endif
+    }
+
+    private static func loadCloudKitContainer(
+        _ container: NSPersistentCloudKitContainer
+    ) async throws {
+        try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, Error>) in
+            container.loadPersistentStores { _, error in
+                if let error {
+                    continuation.resume(
+                        throwing: CoreError.cloudKitUnavailable(error.localizedDescription)
+                    )
+                } else {
+                    continuation.resume()
+                }
+            }
+        }
     }
 
     // MARK: ShelfRepository

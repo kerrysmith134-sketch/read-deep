@@ -24,9 +24,11 @@
    并把 `ios/ReadDeep.entitlements` 里的 `TEAMID` 占位换成团队 ID（如用 CloudKit 共享则再加 shared 容器）。
 3. **Info.plist 开关**：增加布尔 `ReadDeepCloudKitEnabled = YES`，
    否则 `CloudKitSyncProbe` 会一直返回本地模式（这是刻意的安全闸）。
-4. **Store**：把 `AppStoreLoader` 的 `ReadDeepStore(mode:)` 切到 CloudKit 模式
-   （需要新增 `.cloudKit(containerID:)` 分支，基于 `NSPersistentCloudKitContainer`；
-   现有 `ReadDeepStore` 只支持 `.inMemory` / `.onDisk`）。
+4. **Store**：`ReadDeepStore` 已支持
+   `.cloudKit(containerIdentifier:url:)`（`NSPersistentCloudKitContainer`、历史追踪、远端变更通知、
+   私有库）。把 `AppStoreLoader` 的 `.onDisk` 换成该模式并传容器名即可。
+   该模式**失败关闭**：macOS 读自身 entitlement、iOS 读 `ReadDeepCloudKitEnabled`，
+   缺少时抛 `CoreError.cloudKitUnavailable`，不会构造 CloudKit 容器。
 5. **Schema**：真机跑一次写操作 → CloudKit Console 看到 Development schema →
    **Deploy Schema to Production**（TestFlight 用的是 Production）。
 6. **entitlements**：`aps-environment`（CloudKit 静默推送）+ `UIBackgroundModes: remote-notification`。

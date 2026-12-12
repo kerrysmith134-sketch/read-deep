@@ -18,6 +18,8 @@ public enum CoreError: Error, Equatable, Sendable {
     case invalidContext(String)
     case decodingFailed(String)
     case limitReached(String)
+    /// CloudKit mode was requested but cannot run on this build/device.
+    case cloudKitUnavailable(String)
 }
 
 // MARK: - Reading stage
