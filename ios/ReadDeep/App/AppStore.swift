@@ -21,17 +21,24 @@ import Foundation
 enum StoreBackend: Equatable {
     /// The SQLite database opened; data survives relaunch.
     case persistent
+    /// CloudKit private database is mirroring this store.
+    case cloudKit(containerIdentifier: String)
     /// On-disk open failed, so this run uses an in-memory `ReadDeepStore`.
     case ephemeral(reason: String)
     /// Even the in-memory store failed; only the v0.1 demo actors are left.
     case demo(reason: String)
 
-    var isPersistent: Bool { self == .persistent }
+    var isPersistent: Bool {
+        switch self {
+        case .persistent, .cloudKit: true
+        default: false
+        }
+    }
 
     /// One short sentence for the reader, or nil when nothing went wrong.
     var notice: String? {
         switch self {
-        case .persistent:
+        case .persistent, .cloudKit:
             nil
         case .ephemeral:
             "书架这次存在内存里：重启会回到演示数据。"
@@ -44,6 +51,7 @@ enum StoreBackend: Equatable {
     var diagnostic: String {
         switch self {
         case .persistent: "persistent"
+        case .cloudKit(let identifier): "cloudkit: \(identifier)"
         case .ephemeral(let reason): "ephemeral: \(reason)"
         case .demo(let reason): "demo: \(reason)"
         }
@@ -57,6 +65,8 @@ struct StoreHandle: Sendable {
     var cards: any CardRepository
     var notes: any CoachNoteRepository
     var backend: StoreBackend
+    /// A one-off explanation for this launch (e.g. CloudKit fell back).
+    var notice: String? = nil
     /// `Application Support/ReadDeep` (nil only in `.demo`).
     var supportDirectory: URL?
     /// `…/readdeep.sqlite` (nil only in `.demo`).
@@ -95,10 +105,54 @@ enum AppStoreLoader {
 
     /// Opens the runtime store. Never throws: a failed step degrades to the next
     /// backend so the App always has repositories to talk to.
+    /// Container name for the CloudKit mode; override in Info.plist during the
+    /// first signed build.
+    static let defaultCloudKitContainer = "iCloud.com.readdeep.app"
+    static let cloudKitEnabledKey = "ReadDeepCloudKitEnabled"
+    static let cloudKitContainerKey = "ReadDeepCloudKitContainer"
+
+    static func cloudKitContainerIdentifier() -> String {
+        (Bundle.main.object(forInfoDictionaryKey: cloudKitContainerKey) as? String)
+            ?? defaultCloudKitContainer
+    }
+
+    /// Opt-in via Info.plist (signed builds) or `-cloudKit` (QA fallback check).
+    static func shouldTryCloudKit() -> Bool {
+        let enabled = Bundle.main.object(forInfoDictionaryKey: cloudKitEnabledKey) as? Bool ?? false
+        return enabled || ProcessInfo.processInfo.arguments.contains("-cloudKit")
+    }
+
+    /// Opens the runtime store. Never throws: a failed step degrades to the next
+    /// backend so the App always has repositories to talk to.
     static func open() async -> StoreHandle {
         do {
             let directory = try supportDirectory()
             let url = directory.appendingPathComponent(databaseName)
+
+            var cloudKitNotice: String?
+            if shouldTryCloudKit() {
+                let identifier = cloudKitContainerIdentifier()
+                do {
+                    let store = try await ReadDeepStore(
+                        mode: .cloudKit(containerIdentifier: identifier, url: url)
+                    )
+                    return StoreHandle(
+                        shelf: store,
+                        sessions: store,
+                        cards: store,
+                        notes: store,
+                        backend: .cloudKit(containerIdentifier: identifier),
+                        supportDirectory: directory,
+                        databaseURL: url,
+                        demo: nil
+                    )
+                } catch {
+                    // Missing entitlement, missing container or offline: keep the
+                    // local database instead of blocking the reader.
+                    cloudKitNotice = "iCloud 同步没启起来，这次先用本地库。"
+                }
+            }
+
             let store = try await ReadDeepStore(mode: .onDisk(url: url))
             return StoreHandle(
                 shelf: store,
@@ -106,6 +160,7 @@ enum AppStoreLoader {
                 cards: store,
                 notes: store,
                 backend: .persistent,
+                notice: cloudKitNotice,
                 supportDirectory: directory,
                 databaseURL: url,
                 demo: nil
@@ -140,3 +195,4 @@ enum AppStoreLoader {
         }
     }
 }
+

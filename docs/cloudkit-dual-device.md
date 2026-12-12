@@ -25,10 +25,13 @@
 3. **Info.plist 开关**：增加布尔 `ReadDeepCloudKitEnabled = YES`，
    否则 `CloudKitSyncProbe` 会一直返回本地模式（这是刻意的安全闸）。
 4. **Store**：`ReadDeepStore` 已支持
-   `.cloudKit(containerIdentifier:url:)`（`NSPersistentCloudKitContainer`、历史追踪、远端变更通知、
-   私有库）。把 `AppStoreLoader` 的 `.onDisk` 换成该模式并传容器名即可。
-   该模式**失败关闭**：macOS 读自身 entitlement、iOS 读 `ReadDeepCloudKitEnabled`，
-   缺少时抛 `CoreError.cloudKitUnavailable`，不会构造 CloudKit 容器。
+   `.cloudKit(containerIdentifier:url:)`，App 启动也已接好：
+   - 打开 `ReadDeepCloudKitEnabled`（Info.plist 布尔）后，启动会先尝试 CloudKit；
+   - 容器名取 `ReadDeepCloudKitContainer`，缺省 `iCloud.com.readdeep.app`；
+   - 缺少 entitlement / 容器 / 网络时**自动回退本地库**并 toast
+     「iCloud 同步没启起来，这次先用本地库。」，不阻塞使用（`-cloudKit` 可强制复现该回退）。
+   该模式**失败关闭**：macOS 读自身 `SecTask` entitlement、iOS 读构建开关，
+   不满足时抛 `CoreError.cloudKitUnavailable`，不会构造 CloudKit 容器。
 5. **Schema**：真机跑一次写操作 → CloudKit Console 看到 Development schema →
    **Deploy Schema to Production**（TestFlight 用的是 Production）。
 6. **entitlements**：`aps-environment`（CloudKit 静默推送）+ `UIBackgroundModes: remote-notification`。

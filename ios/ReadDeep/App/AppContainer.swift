@@ -393,7 +393,7 @@ final class AppContainer {
         supportDirectory = handle.supportDirectory
         databaseURL = handle.databaseURL
         demoBackend = handle.demo
-        if let notice = handle.backend.notice {
+        if let notice = handle.notice ?? handle.backend.notice {
             showToast(notice)
         }
     }

@@ -175,3 +175,12 @@
 - 新增 3 条测试：无 entitlement 拒绝启动且不落盘、空容器名拒绝、`.onDisk` 不受影响。
 - 测试：**413 + 227 = 640 全绿**；App build 成功 + 隐私清单校验通过。
 - App 尚未切换到该模式（等团队/容器）；文档已更新启用步骤。
+
+## 2026-12-12 — CloudKit 启动接线（默认关，失败回退）
+
+- `AppStoreLoader`：`ReadDeepCloudKitEnabled`/`-cloudKit` → 先试 `.cloudKit`；失败回退 `.onDisk`
+  并带一句 toast；`StoreBackend.cloudKit` 用于诊断。
+- 模拟器实测（未签名，必然失败）：启动后 toast「iCloud 同步没启起来，这次先用本地库。」，
+  书架 4 本 / 第 4 章 / 1 张卡仍在，无崩溃（`build/screens/v05-cloudkit-fallback.png`）。
+- 新增 UI 用例 `testCloudKitFallbackKeepsLocalShelf`（编译通过；本沙箱 PTY 禁跑）。
+- 测试：**413 + 227 = 640 全绿**；build 成功。
