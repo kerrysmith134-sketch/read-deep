@@ -126,6 +126,17 @@ final class ReadDeepReviewEvent: NSManagedObject {
     @NSManaged var createdAt: Date
 }
 
+@objc(ReadDeepSafetyEvent)
+final class ReadDeepSafetyEvent: NSManagedObject {
+    @NSManaged var id: String
+    @NSManaged var sessionID: String?
+    @NSManaged var turnID: String?
+    @NSManaged var category: String
+    @NSManaged var status: String
+    @NSManaged var note: String?
+    @NSManaged var createdAt: Date
+}
+
 @objc(ReadDeepAnalyticsEvent)
 final class ReadDeepAnalyticsEvent: NSManagedObject {
     @NSManaged var id: String
@@ -376,8 +387,17 @@ enum ReadDeepModel {
             int("schemaVersion", default: 1), date("createdAt"),
         ])
 
+        let safety = entity("SafetyEvent", ReadDeepSafetyEvent.self, attributes: [
+            string("id"), optionalString("sessionID"), optionalString("turnID"),
+            string("category"), string("status", default: "shown"),
+            optionalString("note"), date("createdAt"),
+        ])
+
         let model = NSManagedObjectModel()
-        model.entities = [books, shelfEntries, sessions, turns, cards, versions, reviews, notes, analytics]
+        model.entities = [
+            books, shelfEntries, sessions, turns, cards, versions, reviews, notes,
+            analytics, safety,
+        ]
         return model
     }
 

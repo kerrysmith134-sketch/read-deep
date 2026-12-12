@@ -216,3 +216,11 @@
   `NSMigratePersistentStoresAutomatically` + `NSInferMappingModelAutomatically`，旧库自动升级。
 - 证据：app_open 跨两次启动累积为 2 行；诊断文件 2 条；shelf 4 本未丢。
 - 测试：**433 + 227 = 660 全绿**。
+
+## 2026-12-12 — 安全响应与本地 SafetyEvent（180 天）
+- 检测：`SafetySignalDetector` 只匹配第一人称自伤/他伤/正在被伤害；书里情节（“他杀了人”）不触发。
+- 响应：命中后停止普通追问，插入一段安全话术（边界 + 110/120/急诊 + 信任的人），
+  隐藏反馈与快捷追问、禁止继续发送；结束会话不生成卡片。
+- 存储：`SafetyEvent` 实体（本地、180 天清理）；设置页可导出诊断事件（不含安全原文）。
+- 证据：模拟器 `-screen safety` 截图；`ZSAFETYEVENT` = 1（self_harm/shown）；旧库自动迁移未丢数据。
+- 测试：**442 + 227 = 669 全绿**。

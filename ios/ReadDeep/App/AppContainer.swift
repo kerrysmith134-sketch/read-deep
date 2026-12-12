@@ -31,6 +31,7 @@ enum ScreenshotScreen: String {
     case voice
     case voiceReview
     case weekly
+    case safety
 }
 
 enum ScreenshotMode {
@@ -208,6 +209,8 @@ final class AppContainer {
     private(set) var drafts: [CardSnapshot] = []
     private(set) var notes: [CoachNoteSnapshot] = []
     private(set) var analytics: any EventLogging = InMemoryAnalytics()
+    private(set) var safetyLog: any SafetyEventLogging = InMemorySafetyLog()
+    private(set) var safetySignal: SafetyCategory?
     /// Display-only card metadata (book/chapter/sources/review). Core has no
     /// fields for these, so they live in memory for this run; `card.bookID` is
     /// preferred whenever the store can carry it back.
@@ -371,6 +374,9 @@ final class AppContainer {
         _ = await analytics.prune(
             olderThan: Date().addingTimeInterval(-RetentionPolicy.default.analyticsRetention)
         )
+        _ = await safetyLog.pruneSafety(
+            olderThan: Date().addingTimeInterval(-RetentionPolicy.default.safetyRetention)
+        )
         await KeychainProbe.runIfRequested()
         if !ProcessInfo.processInfo.arguments.contains("-empty") {
             await seedIfNeeded()
@@ -402,6 +408,7 @@ final class AppContainer {
         cards = handle.cards
         coachNotes = handle.notes
         analytics = handle.analytics
+        safetyLog = handle.safety
         storeBackend = handle.backend
         supportDirectory = handle.supportDirectory
         databaseURL = handle.databaseURL
@@ -580,6 +587,18 @@ final class AppContainer {
         case .weekly:
             tab = .archive
             archivePath = [.weekly]
+        case .safety:
+            tab = .read
+            if let book = catalog.book(titled: "乡土中国") {
+                await startSession(book: book)
+            }
+            if let active = activeSession {
+                await respondToSafety(
+                    SafetySignal(category: .selfHarm, matchedPhrase: "screenshot"),
+                    sessionID: active.id,
+                    triggerTurnID: nil
+                )
+            }
         case .cardDetail:
             tab = .archive
             if let card = confirmedCards.first {
@@ -921,6 +940,7 @@ final class AppContainer {
         )
         try? await sessions.append(opening, to: created.id)
         await analytics.log(.sessionStart, props: ["mode": profile.mode?.rawValue ?? "none"])
+        safetySignal = nil
         activeSession = ActiveSession(snapshot: created, book: book, goal: "")
         sessionTurns = [opening]
         sessionStage = .retell
@@ -943,12 +963,21 @@ final class AppContainer {
     }
 
     func sendTurn(_ text: String) async {
+        guard safetySignal == nil else {
+            showToast("这次先停在这里。想继续读书，结束这次会话再开始。")
+            return
+        }
         guard let active = activeSession, !isThinking else { return }
         let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { return }
 
         let userTurn = TurnSnapshot(role: .user, content: trimmed)
         try? await sessions.append(userTurn, to: active.id)
+
+        if let signal = SafetySignalDetector.detect(in: trimmed) {
+            await respondToSafety(signal, sessionID: active.id, triggerTurnID: userTurn.id)
+            return
+        }
         sessionTurns = (try? await sessions.turns(in: active.id)) ?? sessionTurns + [userTurn]
         lastFeedback = nil
         isThinking = true
@@ -1135,9 +1164,44 @@ final class AppContainer {
         }
     }
 
+    /// High-risk input stops the coaching loop: one plain response, a local
+    /// SafetyEvent, and no card draft when the session ends.
+    private func respondToSafety(
+        _ signal: SafetySignal,
+        sessionID: UUID,
+        triggerTurnID: UUID?
+    ) async {
+        safetySignal = signal.category
+        let reply = TurnSnapshot(
+            role: .assistant,
+            content: signal.category.responseText,
+            stage: sessionStage
+        )
+        try? await sessions.append(reply, to: sessionID)
+        sessionTurns = (try? await sessions.turns(in: sessionID)) ?? sessionTurns + [reply]
+        await safetyLog.logSafety(
+            SafetyEventRecord(
+                sessionID: sessionID,
+                turnID: triggerTurnID,
+                category: signal.category
+            )
+        )
+        isThinking = false
+        streamingText = ""
+        await refreshAll()
+    }
+
     func endSession() async {
         guard let active = activeSession else { return }
         try? await sessions.finish(sessionID: active.id)
+        if safetySignal != nil {
+            safetySignal = nil
+            activeSession = nil
+            sessionTurns = []
+            await refreshAll()
+            showToast("这次先不生成卡片，先照顾好自己。")
+            return
+        }
         let bundle = DemoDraftBuilder.make(book: active.book, goal: active.goal, turns: sessionTurns)
         let sourceTurnIDs = sessionTurns.filter { $0.role == .user }.map(\.id)
         try? await cards.saveDraft(bundle.card, sourceTurnIDs: sourceTurnIDs)

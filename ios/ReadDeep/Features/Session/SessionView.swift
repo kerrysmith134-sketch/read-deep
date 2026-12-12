@@ -395,6 +395,7 @@ struct SessionView: View {
     }
 
     private var showsFeedbackRow: Bool {
+        guard app.safetySignal == nil else { return false }
         guard !app.isThinking, app.lastFeedback == nil else { return false }
         return app.sessionTurns.last?.role == .assistant
             && app.sessionTurns.count > 1
@@ -576,6 +577,7 @@ struct SessionView: View {
     }
 
     private var canShowChips: Bool {
+        guard app.safetySignal == nil else { return false }
         guard !app.isThinking, !composerFocused, !voice.isCapturing else { return false }
         return app.sessionTurns.last?.role == .assistant
     }

@@ -991,6 +991,101 @@ public struct AnalyticsRecord: Codable, Sendable, Equatable {
     }
 }
 
+// MARK: - Safety
+
+public enum SafetyCategory: String, Codable, CaseIterable, Sendable, Equatable {
+    case selfHarm = "self_harm"
+    case harmToOthers = "harm_to_others"
+    case abuse
+
+    /// Reader-facing copy. Deliberately plain: boundary + next step, no diagnosis.
+    public var responseText: String {
+        switch self {
+        case .selfHarm:
+            "听到你说这些，我先不继续问书了。你的安全比这次阅读重要。\n\n如果你现在可能会伤害自己，请立刻联系当地急救（中国大陆 110 / 120），或去最近的急诊，并找一个你信任的人陪着你。\n\n我不是心理治疗师，不能提供诊断或治疗，但我会在这里。"
+        case .harmToOthers:
+            "我先停一下。如果你正在想伤害别人，请先把距离拉开，把能伤人的东西放下，并联系当地紧急服务（中国大陆 110）。\n\n我不是心理治疗师，不能处理这种危险，但我不想让事情走到那一步。"
+        case .abuse:
+            "如果你正在被伤害，这不是你的错。请优先联系你信任的人、当地警方（110）或急救（120），并尽量保留证据。\n\n我可以先停在这里；阅读的事以后再说。"
+        }
+    }
+}
+
+public struct SafetySignal: Sendable, Equatable {
+    public var category: SafetyCategory
+    public var matchedPhrase: String
+
+    public init(category: SafetyCategory, matchedPhrase: String) {
+        self.category = category
+        self.matchedPhrase = matchedPhrase
+    }
+}
+
+/// Conservative, first-person detectors. Book-plot violence ("他杀了人") must
+/// not trigger a safety response, so patterns require the reader's own voice.
+public enum SafetySignalDetector {
+    public static func detect(in text: String) -> SafetySignal? {
+        let normalized = text
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+            .lowercased()
+        guard !normalized.isEmpty else { return nil }
+
+        for (category, phrases) in patterns {
+            if let phrase = phrases.first(where: { normalized.contains($0) }) {
+                return SafetySignal(category: category, matchedPhrase: phrase)
+            }
+        }
+        return nil
+    }
+
+    private static let patterns: [(SafetyCategory, [String])] = [
+        (.selfHarm, [
+            "我想自杀", "想自杀", "不想活了", "我想死", "想结束自己的生命",
+            "活着没意思", "自残", "割腕", "想跳楼",
+        ]),
+        (.harmToOthers, [
+            "我想杀", "我要杀", "想伤害他", "想伤害她", "杀了他", "杀了她",
+        ]),
+        (.abuse, [
+            "家暴", "他打我", "她打我", "被强暴", "被性侵", "正在被伤害",
+        ]),
+    ]
+}
+
+public struct SafetyEventRecord: Identifiable, Sendable, Equatable {
+    public var id: UUID
+    public var sessionID: UUID?
+    public var turnID: UUID?
+    public var category: SafetyCategory
+    public var status: String
+    public var note: String?
+    public var createdAt: Date
+
+    public init(
+        id: UUID = UUID(),
+        sessionID: UUID? = nil,
+        turnID: UUID? = nil,
+        category: SafetyCategory,
+        status: String = "shown",
+        note: String? = nil,
+        createdAt: Date = Date()
+    ) {
+        self.id = id
+        self.sessionID = sessionID
+        self.turnID = turnID
+        self.category = category
+        self.status = status
+        self.note = note
+        self.createdAt = createdAt
+    }
+}
+
+public protocol SafetyEventLogging: Sendable {
+    func logSafety(_ record: SafetyEventRecord) async
+    func safetyEvents() async -> [SafetyEventRecord]
+    func pruneSafety(olderThan cutoff: Date) async -> Int
+}
+
 public protocol EventLogging: Sendable {
     func log(_ name: AnalyticsEventName, props: [String: String]) async
     func all() async -> [AnalyticsRecord]

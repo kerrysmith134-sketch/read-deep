@@ -439,3 +439,19 @@ extension ReadDeepFlowUITests {
         shot("weekly-review")
     }
 }
+
+extension ReadDeepFlowUITests {
+    /// High-risk input must stop the coaching loop, not invite another question.
+    func testSafetyResponseStopsCoaching() throws {
+        let app = XCUIApplication()
+        app.launchArguments = ["-screen", "safety"]
+        app.launch()
+        XCTAssertTrue(
+            app.staticTexts.containing(NSPredicate(format: "label CONTAINS %@", "我不是心理治疗师"))
+                .firstMatch
+                .waitForExistence(timeout: 25)
+        )
+        XCTAssertFalse(app.staticTexts["这一问接住了吗？"].exists)
+        shot("safety-response")
+    }
+}

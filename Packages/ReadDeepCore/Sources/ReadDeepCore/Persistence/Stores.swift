@@ -11,7 +11,7 @@ import Foundation
 
 /// Core Data backed store. Uses a programmatic `NSManagedObjectModel`
 /// (ReadDeepModel) so the model can be unit-tested without Xcode resources.
-public actor ReadDeepStore: ShelfRepository, SessionRepository, CardRepository, CoachNoteRepository, EventLogging {
+public actor ReadDeepStore: ShelfRepository, SessionRepository, CardRepository, CoachNoteRepository, EventLogging, SafetyEventLogging {
     public enum Mode: Sendable {
         case inMemory
         case onDisk(url: URL)
@@ -728,6 +728,62 @@ public actor ReadDeepStore: ShelfRepository, SessionRepository, CardRepository, 
         }
         return json
     }
+    // MARK: SafetyEventLogging
+
+    public func logSafety(_ record: SafetyEventRecord) async {
+        try? withContext { context -> Void in
+            let event = try insert(ReadDeepSafetyEvent.self, entity: "SafetyEvent", context: context)
+            event.id = record.id.uuidString
+            event.sessionID = record.sessionID?.uuidString
+            event.turnID = record.turnID?.uuidString
+            event.category = record.category.rawValue
+            event.status = record.status
+            event.note = record.note
+            event.createdAt = record.createdAt
+            try save(context)
+        }
+    }
+
+    public func safetyEvents() async -> [SafetyEventRecord] {
+        (try? withContext { context -> [SafetyEventRecord] in
+            let events: [ReadDeepSafetyEvent] = try fetch(
+                ReadDeepSafetyEvent.self,
+                entity: "SafetyEvent",
+                context: context,
+                sort: [NSSortDescriptor(key: "createdAt", ascending: false)]
+            )
+            return events.compactMap { event in
+                guard
+                    let id = UUID(uuidString: event.id),
+                    let category = SafetyCategory(rawValue: event.category)
+                else { return nil }
+                return SafetyEventRecord(
+                    id: id,
+                    sessionID: event.sessionID.flatMap(UUID.init(uuidString:)),
+                    turnID: event.turnID.flatMap(UUID.init(uuidString:)),
+                    category: category,
+                    status: event.status,
+                    note: event.note,
+                    createdAt: event.createdAt
+                )
+            }
+        }) ?? []
+    }
+
+    public func pruneSafety(olderThan cutoff: Date) async -> Int {
+        (try? withContext { context -> Int in
+            let expired: [ReadDeepSafetyEvent] = try fetch(
+                ReadDeepSafetyEvent.self,
+                entity: "SafetyEvent",
+                context: context,
+                predicate: NSPredicate(format: "createdAt < %@", cutoff as NSDate)
+            )
+            for event in expired { context.delete(event) }
+            try save(context)
+            return expired.count
+        }) ?? 0
+    }
+
     // MARK: EventLogging
 
     public func log(_ name: AnalyticsEventName, props: [String: String]) async {
@@ -1086,6 +1142,26 @@ public actor InMemoryCoachNoteRepository: CoachNoteRepository {
     public func remove(id: UUID) async throws {
         notesByID.removeValue(forKey: id)
         noteOrder.removeAll { $0 == id }
+    }
+}
+
+public actor InMemorySafetyLog: SafetyEventLogging {
+    private var records: [SafetyEventRecord] = []
+
+    public init() {}
+
+    public func logSafety(_ record: SafetyEventRecord) async {
+        records.append(record)
+    }
+
+    public func safetyEvents() async -> [SafetyEventRecord] {
+        records.sorted { $0.createdAt > $1.createdAt }
+    }
+
+    public func pruneSafety(olderThan cutoff: Date) async -> Int {
+        let before = records.count
+        records.removeAll { $0.createdAt < cutoff }
+        return before - records.count
     }
 }
 

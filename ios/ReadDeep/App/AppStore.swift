@@ -65,6 +65,7 @@ struct StoreHandle: Sendable {
     var cards: any CardRepository
     var notes: any CoachNoteRepository
     var analytics: any EventLogging
+    var safety: any SafetyEventLogging
     var backend: StoreBackend
     /// A one-off explanation for this launch (e.g. CloudKit fell back).
     var notice: String? = nil
@@ -86,6 +87,7 @@ struct DemoBackend: Sendable {
     let cards = DemoCardRepository()
     let notes = DemoCoachNoteRepository()
     let analytics = InMemoryAnalytics()
+    let safety = InMemorySafetyLog()
 }
 
 enum AppStoreLoader {
@@ -144,6 +146,7 @@ enum AppStoreLoader {
                         cards: store,
                         notes: store,
                         analytics: store,
+                        safety: store,
                         backend: .cloudKit(containerIdentifier: identifier),
                         supportDirectory: directory,
                         databaseURL: url,
@@ -163,6 +166,7 @@ enum AppStoreLoader {
                 cards: store,
                 notes: store,
                 analytics: store,
+                safety: store,
                 backend: .persistent,
                 notice: cloudKitNotice,
                 supportDirectory: directory,
@@ -179,6 +183,7 @@ enum AppStoreLoader {
                     cards: store,
                     notes: store,
                     analytics: store,
+                    safety: store,
                     backend: .ephemeral(reason: onDiskError),
                     supportDirectory: nil,
                     databaseURL: nil,
@@ -192,6 +197,7 @@ enum AppStoreLoader {
                     cards: demo.cards,
                     notes: demo.notes,
                     analytics: demo.analytics,
+                    safety: demo.safety,
                     backend: .demo(reason: "onDisk: \(onDiskError); inMemory: \(String(describing: error))"),
                     supportDirectory: nil,
                     databaseURL: nil,
