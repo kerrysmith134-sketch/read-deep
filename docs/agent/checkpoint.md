@@ -142,3 +142,15 @@
 - `URLSessionTransport` 用 `URLProtocol` 打桩跑真实 URLSession 路径（状态/字节/错误），3 条测试。
 - 证据：**409 + 227 = 636 全绿**；build SUCCEEDED；模拟器 `tmp/读透-导出.md`（2 确认卡、1 草稿、
   3 偏好）与 `.json`（schemaVersion=1）实读通过。
+
+## 2026-12-12 — 隐私清单与上架材料（无需账号）
+
+- `ios/ReadDeep/Resources/PrivacyInfo.xcprivacy`：不跟踪；声明「其他用户内容」仅用于 App 功能
+  （对话会发给用户自选的模型供应商）；`UserDefaults` 按 CA92.1 声明。`verify.sh build` 现在会校验
+  构建产物里的清单存在且可解析。
+- 隐私页更新：新增「对话会发给谁」「语音怎么处理」，iCloud 文案改为「当前版本仅本机，启用后私有库」，
+  「删除全部数据」现在同时移除本机保存的 Key（此前会残留凭证）。
+- 版本号改为从 bundle 读取（0.4.1 / build 5），避免隐私页写死过期版本。
+- 草稿：[隐私政策](privacy-policy-draft.md)、[App Store 材料](app-store-metadata-draft.md)
+  （含 17+ 理由、审核备注、隐私标签映射、截图清单）。
+- 验证：636 测试全绿；build SUCCEEDED；`privacy manifest: OK`。
