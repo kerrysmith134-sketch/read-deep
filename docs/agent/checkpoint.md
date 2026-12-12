@@ -154,3 +154,13 @@
 - 草稿：[隐私政策](privacy-policy-draft.md)、[App Store 材料](app-store-metadata-draft.md)
   （含 17+ 理由、审核备注、隐私标签映射、截图清单）。
 - 验证：636 测试全绿；build SUCCEEDED；`privacy manifest: OK`。
+
+## 2026-12-12 16:46 — BYOK 端到端联调（本地 SSE 假服务端）
+
+- `scripts/sse_stub_server.py`：127.0.0.1 的 OpenAI 兼容 SSE；从 prompt 解析 genre/stage/首个候选招式，
+  返回合法 `CoachOutput`，跨多次 TCP 写切 UTF-8，并记录请求头/body。
+- `scripts/verify_byok.sh`：起服务 → `LiveBYOKIntegrationTests` → 打印实际请求。
+- 实测：真实 `URLSessionTransport` + `OpenAICompatibleClient` + `CoachService` 在 0.2s 内完成一轮，
+  `coach-v1` prompt、move 在候选内、无兜底；请求头 `Bearer test-key`、`stream=true`、
+  `response_format=json_object`；prompt 不含书名。
+- 测试：**410 + 227 = 637 全绿**（无 env 时该用例自动跳过）。

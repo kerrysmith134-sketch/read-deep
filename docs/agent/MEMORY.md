@@ -41,6 +41,15 @@ cd ios && xcodegen generate && xcodebuild -project ReadDeep.xcodeproj -scheme Re
 
 模拟器 `ReadDeep-17` = `278C8585-8633-4061-B856-9F7CC235C5C0`。
 
+```bash
+bash scripts/verify.sh core|build|ui|all   # 常规验收（build 会校验隐私清单）
+bash scripts/verify_byok.sh                # 本地 SSE 假服务端 → 真 URLSession/客户端/CoachService
+```
+
+`verify_byok.sh` 不需要真实 Key 或外网：`scripts/sse_stub_server.py` 在 127.0.0.1 上返回分块的
+OpenAI 兼容 SSE（故意跨 TCP 写切 UTF-8），测试断言流式内容、请求头、body 的 `stream/json_mode`，
+以及 prompt 里不含书名。
+
 ## Git
 
 - 主干 `main`；功能分支 `feat/*`；Conventional Commits。
