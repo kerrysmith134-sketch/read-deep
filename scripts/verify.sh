@@ -21,6 +21,21 @@ core() {
   swift test --package-path Packages/ReadDeepCore --disable-sandbox
 }
 
+check_privacy_manifest() {
+  local app="$DERIVED/Build/Products/Debug-iphonesimulator/ReadDeep.app"
+  local manifest="$app/PrivacyInfo.xcprivacy"
+  if [[ ! -f "$manifest" ]]; then
+    echo "privacy manifest missing from the app bundle" >&2
+    exit 1
+  fi
+  plutil -lint "$manifest" >/dev/null
+  grep -q "NSPrivacyAccessedAPICategoryUserDefaults" "$manifest" || {
+    echo "privacy manifest lost the UserDefaults declaration" >&2
+    exit 1
+  }
+  echo "privacy manifest: OK"
+}
+
 build() {
   cd "$ROOT/ios"
   xcodegen generate >/dev/null
@@ -28,6 +43,7 @@ build() {
     -destination 'generic/platform=iOS Simulator' \
     -derivedDataPath "$DERIVED" \
     ARCHS=arm64 ONLY_ACTIVE_ARCH=YES CODE_SIGNING_ALLOWED=NO build
+  check_privacy_manifest
 }
 
 ui() {

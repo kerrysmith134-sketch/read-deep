@@ -240,6 +240,13 @@ enum DemoChapters {
 
 // MARK: - Dates
 
+enum AppVersion {
+    /// Marketing version from the bundle, so the privacy page never goes stale.
+    static var display: String {
+        Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "0.0"
+    }
+}
+
 enum RDDate {
     private static let kickerFormatter: DateFormatter = {
         let formatter = DateFormatter()

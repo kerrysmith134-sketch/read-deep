@@ -1276,6 +1276,11 @@ final class AppContainer {
                 try? await coachNotes.remove(id: note.id)
             }
         }
+        // The BYOK key is data too: "delete all" must not leave a credential
+        // behind. Memory and Keychain are cleared together.
+        try? keyStore.removeKey(for: currentProvider.id)
+        apiKey = ""
+        keyStatus = .missing
         chapterOverlay = [:]
         activeSession = nil
         presentedDraft = nil
