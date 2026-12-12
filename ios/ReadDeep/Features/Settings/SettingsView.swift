@@ -59,6 +59,8 @@ struct SettingsView: View {
                         RDDivider(inset: 58)
                         diagnosticsRow
                         RDDivider(inset: 58)
+                        feedbackRow
+                        RDDivider(inset: 58)
                         NavigationLink {
                             PrivacyView()
                         } label: {
@@ -698,6 +700,23 @@ struct SettingsView: View {
         }
     }
 
+    private var feedbackRow: some View {
+        NavigationLink {
+            FeedbackListView()
+        } label: {
+            settingsRow(
+                icon: .sliders,
+                title: "反馈记录",
+                detail: "\(app.feedbackRecords.count) 条 · 只在本机"
+            ) {
+                RDIcon(name: .chevronRight, size: 13, lineWidth: 1.7)
+                    .foregroundStyle(RDColor.faint)
+            }
+        }
+        .buttonStyle(RDPressStyle(scale: 0.997))
+        .accessibilityIdentifier("settings.feedback")
+    }
+
     private var diagnosticsRow: some View {
         Group {
             if let url = app.diagnosticsURL {
@@ -815,7 +834,7 @@ struct PrivacyView: View {
         ("03", "对话会发给谁", "只发给你在设置里选择的模型供应商，用它自己的额度。读透没有自己的服务器，也不转存对话；供应商如何处理，以它的条款为准。"),
         ("04", "数据在哪里", "当前版本只存在这台设备（本地 SQLite）。启用 iCloud 后同步到你的私有库；未登录时全部功能照样可用。会话轮次 90 天后在本机删除；诊断事件只记事件名与白名单字段，13 个月后删除；安全事件只记类别与状态，180 天后删除。"),
         ("05", "语音怎么处理", "只有你点麦克风才会启动；优先在本机识别，音频不保存，转写要你确认后才发送。拒绝权限就继续打字。"),
-        ("06", "你能做什么", "随时关掉偏好、导出卡片、删除全部数据。删除会连同会话、卡片版本、执行记录和本机保存的 Key 一起删掉。")
+        ("06", "你能做什么", "随时关掉偏好、导出卡片、删除全部数据。删除会连同会话、卡片版本、反馈、安全记录、诊断事件和本机保存的 Key 一起删掉。")
     ]
 
     var body: some View {

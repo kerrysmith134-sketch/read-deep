@@ -73,6 +73,15 @@ struct AnalyticsPersistenceTests {
         }
     }
 
+    @Test("delete-all erases every event")
+    func eraseAll() async {
+        let analytics = InMemoryAnalytics()
+        await analytics.log(.appOpen, props: [:])
+        await analytics.log(.turnSent, props: [:])
+        #expect(await analytics.eraseAll() == 2)
+        #expect(await analytics.all().isEmpty)
+    }
+
     @Test("diagnostics export is valid, sorted JSON")
     func diagnostics() throws {
         let records = [

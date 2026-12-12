@@ -88,6 +88,15 @@ struct SafetyEventStorageTests {
         }
     }
 
+    @Test("delete-all erases every safety event")
+    func eraseAllSafety() async {
+        let log = InMemorySafetyLog()
+        await log.logSafety(record(.selfHarm))
+        await log.logSafety(record(.abuse))
+        #expect(await log.eraseAllSafety() == 2)
+        #expect(await log.safetyEvents().isEmpty)
+    }
+
     @Test("the 180-day window is declared and enforced")
     func retention() async throws {
         #expect(RetentionPolicy.default.safetyRetention == 180 * 24 * 60 * 60)

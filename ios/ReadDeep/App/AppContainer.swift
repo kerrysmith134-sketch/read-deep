@@ -210,6 +210,8 @@ final class AppContainer {
     private(set) var notes: [CoachNoteSnapshot] = []
     private(set) var analytics: any EventLogging = InMemoryAnalytics()
     private(set) var safetyLog: any SafetyEventLogging = InMemorySafetyLog()
+    private(set) var feedbackLog: any FeedbackLogging = InMemoryFeedbackLog()
+    private(set) var feedbackRecords: [FeedbackRecord] = []
     private(set) var safetySignal: SafetyCategory?
     /// Display-only card metadata (book/chapter/sources/review). Core has no
     /// fields for these, so they live in memory for this run; `card.bookID` is
@@ -384,6 +386,14 @@ final class AppContainer {
         if ProcessInfo.processInfo.arguments.contains("-clearAll") {
             await clearAllData()
         }
+        if ProcessInfo.processInfo.arguments.contains("-seedFeedback") {
+            await feedbackLog.logFeedback(
+                FeedbackRecord(signal: .helped, model: modelName, coachVersion: "coach-v1", moveID: "prac_problem")
+            )
+            await feedbackLog.logFeedback(
+                FeedbackRecord(signal: .missed, model: modelName, coachVersion: "coach-v1")
+            )
+        }
         // PRD v0.5.3 §5.4: transcripts expire after 90 days, locally.
         _ = try? await sessions.pruneTurns(
             olderThan: RetentionPolicy.default.turnCutoff(now: .now)
@@ -409,6 +419,7 @@ final class AppContainer {
         coachNotes = handle.notes
         analytics = handle.analytics
         safetyLog = handle.safety
+        feedbackLog = handle.feedback
         storeBackend = handle.backend
         supportDirectory = handle.supportDirectory
         databaseURL = handle.databaseURL
@@ -665,6 +676,7 @@ final class AppContainer {
         confirmedCards = (try? await cards.cards(bookID: nil)) ?? []
         drafts = (try? await cards.drafts()) ?? []
         notes = (try? await coachNotes.notes()) ?? []
+        feedbackRecords = await feedbackLog.feedbackEvents()
         await hydrateReviewStances()
         await writeExportFile()
     }
@@ -1152,6 +1164,24 @@ final class AppContainer {
 
     func recordFeedback(_ feedback: SessionFeedback) {
         lastFeedback = feedback
+        let signal: FeedbackSignal
+        switch feedback {
+        case .helped: signal = .helped
+        case .missed: signal = .missed
+        case .lecture: signal = .lecture
+        case .skip: signal = .skipped
+        }
+        let record = FeedbackRecord(
+            sessionID: activeSession?.id,
+            turnID: sessionTurns.last(where: { $0.role == .assistant })?.id,
+            signal: signal,
+            model: modelName,
+            coachVersion: "coach-v1"
+        )
+        Task {
+            await feedbackLog.logFeedback(record)
+            await refreshAll()
+        }
         switch feedback {
         case .helped:
             showToast("记下了：这一问接住了")
@@ -1217,6 +1247,11 @@ final class AppContainer {
         sessionTurns = []
         isThinking = false
         streamingText = ""
+    }
+
+    func deleteFeedback(id: UUID) async {
+        await feedbackLog.deleteFeedback(id: id)
+        await refreshAll()
     }
 
     // MARK: Card actions
@@ -1413,6 +1448,9 @@ final class AppContainer {
             for note in (try? await coachNotes.notes()) ?? [] {
                 try? await coachNotes.remove(id: note.id)
             }
+            _ = await feedbackLog.eraseAllFeedback()
+            _ = await safetyLog.eraseAllSafety()
+            _ = await analytics.eraseAll()
         }
         // The BYOK key is data too: "delete all" must not leave a credential
         // behind. Memory and Keychain are cleared together.

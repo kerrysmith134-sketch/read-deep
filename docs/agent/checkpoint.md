@@ -224,3 +224,11 @@
 - 存储：`SafetyEvent` 实体（本地、180 天清理）；设置页可导出诊断事件（不含安全原文）。
 - 证据：模拟器 `-screen safety` 截图；`ZSAFETYEVENT` = 1（self_harm/shown）；旧库自动迁移未丢数据。
 - 测试：**442 + 227 = 669 全绿**。
+
+## 2026-12-12 — 陪读反馈落库 + 删除全部数据清干净
+- `FeedbackRecord`/`FeedbackLogging` + `FeedbackEvent` 实体：四选一反馈带 session/turn/model/
+  coachVersion 落库；设置页「反馈记录」可查看、单条删除；清空全部数据一并删除。
+- 补口：`EventLogging.eraseAll()`、`SafetyEventLogging.eraseAllSafety()`；`clearAllData` 现在同时清
+  反馈、安全事件、诊断事件（此前安全/诊断会残留）。
+- 证据：种子后 feedback 2 / safety 2 / analytics 10 → 清空后全 0、卡片 0；重装后书架 4 本。
+- 测试：**447 + 227 = 674 全绿**。

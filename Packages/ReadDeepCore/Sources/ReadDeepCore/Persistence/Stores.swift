@@ -11,7 +11,7 @@ import Foundation
 
 /// Core Data backed store. Uses a programmatic `NSManagedObjectModel`
 /// (ReadDeepModel) so the model can be unit-tested without Xcode resources.
-public actor ReadDeepStore: ShelfRepository, SessionRepository, CardRepository, CoachNoteRepository, EventLogging, SafetyEventLogging {
+public actor ReadDeepStore: ShelfRepository, SessionRepository, CardRepository, CoachNoteRepository, EventLogging, SafetyEventLogging, FeedbackLogging {
     public enum Mode: Sendable {
         case inMemory
         case onDisk(url: URL)
@@ -728,6 +728,84 @@ public actor ReadDeepStore: ShelfRepository, SessionRepository, CardRepository, 
         }
         return json
     }
+    // MARK: FeedbackLogging
+
+    public func logFeedback(_ record: FeedbackRecord) async {
+        let tagsJSON = (try? JSONEncoder().encode(record.reasonTags))
+            .flatMap { String(data: $0, encoding: .utf8) } ?? "[]"
+        try? withContext { context -> Void in
+            let event = try insert(ReadDeepFeedbackEvent.self, entity: "FeedbackEvent", context: context)
+            event.id = record.id.uuidString
+            event.sessionID = record.sessionID?.uuidString
+            event.turnID = record.turnID?.uuidString
+            event.signal = record.signal.rawValue
+            event.reasonTagsJSON = tagsJSON
+            event.note = record.note
+            event.model = record.model
+            event.coachVersion = record.coachVersion
+            event.moveID = record.moveID
+            event.createdAt = record.createdAt
+            try save(context)
+        }
+    }
+
+    public func feedbackEvents() async -> [FeedbackRecord] {
+        (try? withContext { context -> [FeedbackRecord] in
+            let events: [ReadDeepFeedbackEvent] = try fetch(
+                ReadDeepFeedbackEvent.self,
+                entity: "FeedbackEvent",
+                context: context,
+                sort: [NSSortDescriptor(key: "createdAt", ascending: false)]
+            )
+            return events.compactMap { event in
+                guard
+                    let id = UUID(uuidString: event.id),
+                    let signal = FeedbackSignal(rawValue: event.signal)
+                else { return nil }
+                let tags = (event.reasonTagsJSON.data(using: .utf8))
+                    .flatMap { try? JSONDecoder().decode([String].self, from: $0) } ?? []
+                return FeedbackRecord(
+                    id: id,
+                    sessionID: event.sessionID.flatMap(UUID.init(uuidString:)),
+                    turnID: event.turnID.flatMap(UUID.init(uuidString:)),
+                    signal: signal,
+                    reasonTags: tags,
+                    note: event.note,
+                    model: event.model,
+                    coachVersion: event.coachVersion,
+                    moveID: event.moveID,
+                    createdAt: event.createdAt
+                )
+            }
+        }) ?? []
+    }
+
+    public func deleteFeedback(id: UUID) async {
+        try? withContext { context -> Void in
+            let matches: [ReadDeepFeedbackEvent] = try fetch(
+                ReadDeepFeedbackEvent.self,
+                entity: "FeedbackEvent",
+                context: context,
+                predicate: NSPredicate(format: "id == %@", id.uuidString)
+            )
+            for event in matches { context.delete(event) }
+            try save(context)
+        }
+    }
+
+    public func eraseAllFeedback() async -> Int {
+        (try? withContext { context -> Int in
+            let events: [ReadDeepFeedbackEvent] = try fetch(
+                ReadDeepFeedbackEvent.self,
+                entity: "FeedbackEvent",
+                context: context
+            )
+            for event in events { context.delete(event) }
+            try save(context)
+            return events.count
+        }) ?? 0
+    }
+
     // MARK: SafetyEventLogging
 
     public func logSafety(_ record: SafetyEventRecord) async {
@@ -768,6 +846,19 @@ public actor ReadDeepStore: ShelfRepository, SessionRepository, CardRepository, 
                 )
             }
         }) ?? []
+    }
+
+    public func eraseAllSafety() async -> Int {
+        (try? withContext { context -> Int in
+            let events: [ReadDeepSafetyEvent] = try fetch(
+                ReadDeepSafetyEvent.self,
+                entity: "SafetyEvent",
+                context: context
+            )
+            for event in events { context.delete(event) }
+            try save(context)
+            return events.count
+        }) ?? 0
     }
 
     public func pruneSafety(olderThan cutoff: Date) async -> Int {
@@ -825,6 +916,19 @@ public actor ReadDeepStore: ShelfRepository, SessionRepository, CardRepository, 
                 )
             }
         }) ?? []
+    }
+
+    public func eraseAll() async -> Int {
+        (try? withContext { context -> Int in
+            let events: [ReadDeepAnalyticsEvent] = try fetch(
+                ReadDeepAnalyticsEvent.self,
+                entity: "AnalyticsEvent",
+                context: context
+            )
+            for event in events { context.delete(event) }
+            try save(context)
+            return events.count
+        }) ?? 0
     }
 
     public func prune(olderThan cutoff: Date) async -> Int {
@@ -1145,6 +1249,30 @@ public actor InMemoryCoachNoteRepository: CoachNoteRepository {
     }
 }
 
+public actor InMemoryFeedbackLog: FeedbackLogging {
+    private var records: [FeedbackRecord] = []
+
+    public init() {}
+
+    public func logFeedback(_ record: FeedbackRecord) async {
+        records.append(record)
+    }
+
+    public func feedbackEvents() async -> [FeedbackRecord] {
+        records.sorted { $0.createdAt > $1.createdAt }
+    }
+
+    public func deleteFeedback(id: UUID) async {
+        records.removeAll { $0.id == id }
+    }
+
+    public func eraseAllFeedback() async -> Int {
+        let count = records.count
+        records.removeAll()
+        return count
+    }
+}
+
 public actor InMemorySafetyLog: SafetyEventLogging {
     private var records: [SafetyEventRecord] = []
 
@@ -1163,6 +1291,12 @@ public actor InMemorySafetyLog: SafetyEventLogging {
         records.removeAll { $0.createdAt < cutoff }
         return before - records.count
     }
+
+    public func eraseAllSafety() async -> Int {
+        let count = records.count
+        records.removeAll()
+        return count
+    }
 }
 
 public actor InMemoryAnalytics: EventLogging {
@@ -1180,5 +1314,11 @@ public actor InMemoryAnalytics: EventLogging {
         let before = records.count
         records.removeAll { $0.createdAt < cutoff }
         return before - records.count
+    }
+
+    public func eraseAll() async -> Int {
+        let count = records.count
+        records.removeAll()
+        return count
     }
 }

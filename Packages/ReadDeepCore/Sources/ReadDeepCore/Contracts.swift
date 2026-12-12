@@ -991,6 +991,60 @@ public struct AnalyticsRecord: Codable, Sendable, Equatable {
     }
 }
 
+// MARK: - Feedback
+
+public enum FeedbackSignal: String, Codable, CaseIterable, Sendable, Equatable {
+    case helped
+    case missed
+    case lecture
+    case skipped
+}
+
+public struct FeedbackRecord: Identifiable, Sendable, Equatable {
+    public var id: UUID
+    public var sessionID: UUID?
+    public var turnID: UUID?
+    public var signal: FeedbackSignal
+    public var reasonTags: [String]
+    public var note: String?
+    public var model: String?
+    public var coachVersion: String?
+    public var moveID: String?
+    public var createdAt: Date
+
+    public init(
+        id: UUID = UUID(),
+        sessionID: UUID? = nil,
+        turnID: UUID? = nil,
+        signal: FeedbackSignal,
+        reasonTags: [String] = [],
+        note: String? = nil,
+        model: String? = nil,
+        coachVersion: String? = nil,
+        moveID: String? = nil,
+        createdAt: Date = Date()
+    ) {
+        self.id = id
+        self.sessionID = sessionID
+        self.turnID = turnID
+        self.signal = signal
+        self.reasonTags = reasonTags
+        self.note = note
+        self.model = model
+        self.coachVersion = coachVersion
+        self.moveID = moveID
+        self.createdAt = createdAt
+    }
+}
+
+public protocol FeedbackLogging: Sendable {
+    func logFeedback(_ record: FeedbackRecord) async
+    /// Newest first.
+    func feedbackEvents() async -> [FeedbackRecord]
+    func deleteFeedback(id: UUID) async
+    func eraseAllFeedback() async -> Int
+}
+
 // MARK: - Safety
 
 public enum SafetyCategory: String, Codable, CaseIterable, Sendable, Equatable {
@@ -1084,6 +1138,8 @@ public protocol SafetyEventLogging: Sendable {
     func logSafety(_ record: SafetyEventRecord) async
     func safetyEvents() async -> [SafetyEventRecord]
     func pruneSafety(olderThan cutoff: Date) async -> Int
+    /// Hard-deletes every safety event (used by "delete all data").
+    func eraseAllSafety() async -> Int
 }
 
 public protocol EventLogging: Sendable {
@@ -1091,6 +1147,8 @@ public protocol EventLogging: Sendable {
     func all() async -> [AnalyticsRecord]
     /// Hard-deletes events older than `cutoff`; returns how many went.
     func prune(olderThan cutoff: Date) async -> Int
+    /// Hard-deletes every event (used by "delete all data").
+    func eraseAll() async -> Int
 }
 
 /// PRD v0.5.3 §9.1: props are a fixed whitelist, short values, ≤1 KB total.
