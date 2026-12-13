@@ -126,7 +126,7 @@ struct SettingsView: View {
                         infoRow(title: "教练方法", value: "coach-v1 · 演示")
                             .padding(.top, 14)
 
-                        infoRow(title: "版本", value: "0.2 · Demo")
+                        infoRow(title: "版本", value: AppVersion.display)
                             .padding(.top, 10)
                     }
                 }

@@ -372,6 +372,13 @@ final class AppContainer {
         didSeed = true
         isBooting = true
         loadStoredKey()
+        // QA hook: clear the saved key without touching shelf/cards. Used by the
+        // BYOK UI test so a fake key cannot leak into later session tests.
+        if ProcessInfo.processInfo.arguments.contains("-clearKey") {
+            try? keyStore.removeKey(for: currentProvider.id)
+            apiKey = ""
+            keyStatus = .missing
+        }
         await openStore()
         await analytics.log(.appOpen, props: ["provider": selectedProviderID])
         _ = await analytics.prune(
@@ -1255,6 +1262,7 @@ final class AppContainer {
     func deleteFeedback(id: UUID) async {
         await feedbackLog.deleteFeedback(id: id)
         await refreshAll()
+        showToast("反馈已删除")
     }
 
     // MARK: Card actions

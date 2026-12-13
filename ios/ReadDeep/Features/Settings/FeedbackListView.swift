@@ -82,6 +82,9 @@ struct FeedbackListView: View {
                 RDIcon(name: .trash, size: 14, lineWidth: 1.6)
                     .foregroundStyle(RDColor.faint)
                     .frame(width: 44, height: 44)
+                    // A stroked Shape only hit-tests its strokes; without a
+                    // content shape the centre of the trash is a dead zone.
+                    .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
             .accessibilityLabel("删除这条反馈")

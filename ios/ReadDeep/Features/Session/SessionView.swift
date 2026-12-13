@@ -26,8 +26,15 @@ struct SessionView: View {
     }
 
     private var canSend: Bool {
-        !input.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && !app.isThinking
+        !input.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+            && !app.isThinking
+            && !isSafetyStop
     }
+
+    /// After a safety stop the coach must not invite another turn: the composer
+    /// is disabled (the model also refuses server-side) and ending the session
+    /// is described as ending, not as generating a card.
+    private var isSafetyStop: Bool { app.safetySignal != nil }
 
     var body: some View {
         VStack(spacing: 0) {
@@ -38,16 +45,16 @@ struct SessionView: View {
         }
         .background(RDColor.paper.ignoresSafeArea())
         .safeAreaInset(edge: .bottom, spacing: 0) { composerArea }
-        .confirmationDialog("结束这次聊聊？", isPresented: $showEndConfirm, titleVisibility: .visible) {
-            Button("结束，生成思考卡") {
+        .confirmationDialog(isSafetyStop ? "结束这次会话？" : "结束这次聊聊？", isPresented: $showEndConfirm, titleVisibility: .visible) {
+            Button(isSafetyStop ? "结束" : "结束，生成思考卡") {
                 Task { await app.endSession() }
             }
             Button("继续聊", role: .cancel) {}
         } message: {
-            Text("会生成一张草稿。你确认之后，才进档案。")
+            Text(isSafetyStop ? "这次不会生成卡片。先照顾好自己。" : "会生成一张草稿。你确认之后，才进档案。")
         }
         .confirmationDialog("先聊到这儿？", isPresented: $showLeaveConfirm, titleVisibility: .visible) {
-            Button("生成思考卡") {
+            Button(isSafetyStop ? "结束会话" : "生成思考卡") {
                 Task { await app.endSession() }
             }
             Button("直接离开", role: .destructive) {
@@ -526,15 +533,17 @@ struct SessionView: View {
                         )
                 }
                 .buttonStyle(RDPressStyle())
+                .disabled(isSafetyStop)
                 .accessibilityLabel(voice.isCapturing ? "停止语音输入" : "用说的")
                 .accessibilityIdentifier("session.mic")
 
                 HStack(alignment: .bottom, spacing: 6) {
-                    TextField("用你自己的话讲…", text: $input, axis: .vertical)
+                    TextField(isSafetyStop ? "这次先停在这里" : "用你自己的话讲…", text: $input, axis: .vertical)
                         .font(RDFont.sans(16, weight: .regular, relativeTo: .body))
                         .foregroundStyle(RDColor.ink)
                         .lineLimit(1...4)
                         .focused($composerFocused)
+                        .disabled(isSafetyStop)
                         .padding(.leading, 14)
                         .padding(.vertical, 12)
                         .accessibilityIdentifier("session.input")
