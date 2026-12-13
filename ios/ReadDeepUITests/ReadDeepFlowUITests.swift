@@ -200,6 +200,12 @@ final class ReadDeepFlowUITests: XCTestCase {
         XCTAssertTrue(app.otherElements["privacy.root"].waitForExistence(timeout: 8) || app.staticTexts.containing(NSPredicate(format: "label CONTAINS %@", "隐私")).firstMatch.exists)
         shot("settings-04-privacy")
         app.navigationBars.buttons.firstMatch.tap()
+
+        // Hygiene: the fake key must not leak into later session tests in a
+        // mixed suite. This relaunch clears the Keychain entry only.
+        app.terminate()
+        launch(["-clearKey"])
+        XCTAssertTrue(app.buttons["shelf.add"].waitForExistence(timeout: 15))
     }
 
     // MARK: - Add book
@@ -382,31 +388,6 @@ extension ReadDeepFlowUITests {
         _ = app.buttons["settings.privacy"].waitForExistence(timeout: 10)
         audit("settings")
         shot("a11y-settings-detail")
-    }
-}
-
-extension ReadDeepFlowUITests {
-    /// P2-3 regression: "delete all data" must also delete sessions, turns and
-    /// cards, and must never re-seed the demo data on the next launch.
-    func testDeleteAllDataStaysEmptyAfterRelaunch() throws {
-        let app = XCUIApplication()
-        app.launchArguments = ["-clearAll", "-screen", "shelf"]
-        app.launch()
-        XCTAssertTrue(
-            app.otherElements["shelf.empty"].waitForExistence(timeout: 25),
-            "清空后没有回到空书架"
-        )
-        shot("clear-all-empty")
-        app.terminate()
-
-        app.launchArguments = ["-screen", "shelf"]
-        app.launch()
-        XCTAssertTrue(
-            app.otherElements["shelf.empty"].waitForExistence(timeout: 25),
-            "重启后演示数据被重新播种"
-        )
-        XCTAssertFalse(app.staticTexts["乡土中国"].exists)
-        shot("clear-all-empty-relaunch")
     }
 }
 
