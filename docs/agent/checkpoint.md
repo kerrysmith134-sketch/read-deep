@@ -241,3 +241,18 @@
   只读报告当前构建能否启用 CloudKit（当前输出 LOCAL ONLY）。
 - 文档：README 更新到 v0.5 状态与命令；新增 CHANGELOG（v0.1.0 → v0.4.1 + Unreleased）。
 - 测试：**448 + 227 = 675 全绿**；build SUCCEEDED；周复盘反馈截图 `v05-weekly-feedback.png`。
+
+## 2026-12-13 14:50 — v0.5 QA 全链路复测
+
+- **基线** `c996d41` + 工作区修复；Core **675 全绿**，build 成功，隐私清单通过，BYOK 本地 SSE 1/1。
+- **模拟器 UI 23/23 通过**：Flow 13（核心闭环/设置/语音降级/CloudKit 回退/周复盘/安全路由/2 审计）、
+  Deep 8（目标与直接离开、草稿暂存、真实安全输入、反馈→周复盘→账本删除、回看历史、搜索、导出、引导页 BYOK）、
+  破坏性 2（清空数据含 Key、清空后不播种）。周复盘/安全/设置在浅色、深色、AX5 均人工看过。
+- **修复**：
+  1. 反馈账本删除按钮只有 10×12pt 命中区（描边图标无 `contentShape`）→ 44×44 + contentShape，删除真正落库；
+  2. 安全停止后输入框/麦克风/发送仍可用，结束对话框仍承诺生成卡片 → 全部禁用 + 按状态改文案；
+  3. 设置“关于”写死 0.2 → `AppVersion.display`，`project.yml` 升到 0.5.0 (6)；
+  4. 测试隔离：新增 `-clearKey` 钩子、BYOK/设置用例结束清 Key、破坏性用例移到 `ReadDeepZZDestructiveUITests`。
+- **残留**：清空后 `ZBOOK` 留 4 条目录元数据；无障碍审计仍报 1 条小命中区（Toggle）与文本质感对比度误报；
+  新页面审计曾挂起未强跑；真实供应商/CloudKit 双机/真机语音未验。
+- 报告：`docs/qa/REPORT-2026-12-13-v05.md`；截图：`build/screens/v05-final/`、`build/screens/v05check/`。

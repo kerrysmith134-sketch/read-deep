@@ -22,6 +22,17 @@ this file records the engineering slices built on top of it.
 - CI workflow (Core tests, app build, privacy manifest) and
   `scripts/cloudkit_ready.sh` readiness report.
 
+### Fixed
+- Feedback-ledger delete was a dead tap target (10×12pt stroked icon); it is
+  now a 44×44 control with a rectangle content shape and actually deletes the
+  row from SQLite.
+- After a safety stop the session composer still invited another turn; input,
+  mic and send are now disabled and the end dialog no longer promises a card.
+- The About row hard-coded `0.2 · Demo`; it now reads the bundle version, and
+  the app is bumped to 0.5.0 (build 6).
+- UI suites are isolated: `-clearKey` test hook, key cleanup in the BYOK and
+  settings cases, destructive delete-all checks moved to a last-running class.
+
 ## v0.4.1 — CloudKit readiness without entitlements
 - `ReadDeepStore.Mode.cloudKit` with a fail-closed entitlement check (macOS
   `SecTask`, iOS build flag) so an unsigned build cannot crash on `CKContainer`.
