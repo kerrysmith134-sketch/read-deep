@@ -31,17 +31,20 @@ public struct WeeklyReviewDocument: Sendable, Equatable {
     public var periodLabel: String
     public var cards: [WeeklyCard]
     public var notes: [CoachNoteSnapshot]
+    public var feedback: [FeedbackRecord]
     public var questions: [String]
 
     public init(
         periodLabel: String,
         cards: [WeeklyCard],
         notes: [CoachNoteSnapshot],
+        feedback: [FeedbackRecord] = [],
         questions: [String]
     ) {
         self.periodLabel = periodLabel
         self.cards = cards
         self.notes = notes
+        self.feedback = feedback
         self.questions = questions
     }
 
@@ -55,6 +58,9 @@ public struct WeeklyReviewDocument: Sendable, Equatable {
     }
 
     public var enabledNotes: [CoachNoteSnapshot] { notes.filter(\.enabled) }
+    public var helpedCount: Int { feedback.filter { $0.signal == .helped }.count }
+    public var missedCount: Int { feedback.filter { $0.signal == .missed }.count }
+    public var lectureCount: Int { feedback.filter { $0.signal == .lecture }.count }
 
     public var markdown: String {
         var lines: [String] = []
@@ -89,6 +95,15 @@ public struct WeeklyReviewDocument: Sendable, Equatable {
             lines.append("")
         }
 
+        if !feedback.isEmpty {
+            lines.append("## 这周的反馈")
+            lines.append("")
+            lines.append(
+                "帮到了 \(helpedCount) · 没接住 \(missedCount) · 太像讲课 \(lectureCount) · 跳过 \(feedback.count - helpedCount - missedCount - lectureCount)"
+            )
+            lines.append("")
+        }
+
         if !questions.isEmpty {
             lines.append("## 下周可以接着问")
             lines.append("")
@@ -119,6 +134,7 @@ public struct WeeklyReviewBuilder: Sendable {
     public func build(
         cards: [WeeklyCard],
         notes: [CoachNoteSnapshot] = [],
+        feedback: [FeedbackRecord] = [],
         periodStart: Date,
         periodEnd: Date,
         periodLabel: String
@@ -127,6 +143,10 @@ public struct WeeklyReviewBuilder: Sendable {
             .filter { $0.confirmedAt >= periodStart && $0.confirmedAt < periodEnd }
             .sorted { $0.confirmedAt > $1.confirmedAt }
 
+        let inPeriodFeedback = feedback
+            .filter { $0.createdAt >= periodStart && $0.createdAt < periodEnd }
+            .sorted { $0.createdAt > $1.createdAt }
+        let missed = inPeriodFeedback.filter { $0.signal == .missed }.count
         let changed = inPeriod.filter { $0.stance == .changed }.count
         let unresolved = inPeriod.filter { $0.stance == .unclear }.count
         let applied = inPeriod.filter { $0.stance == .applied }.count
@@ -135,6 +155,9 @@ public struct WeeklyReviewBuilder: Sendable {
         if inPeriod.isEmpty {
             questions = ["这周还没有入档的卡。下周想先读哪一本？"]
         } else {
+            if missed > 0 {
+                questions.append("这周有 \(missed) 轮没接住，哪一轮最想重来？")
+            }
             if changed > 0 {
                 questions.append("这周你改了 \(changed) 张卡的看法，哪一张的变化最大？")
             }
@@ -153,6 +176,7 @@ public struct WeeklyReviewBuilder: Sendable {
             periodLabel: periodLabel,
             cards: inPeriod,
             notes: notes,
+            feedback: inPeriodFeedback,
             questions: Array(questions.prefix(3))
         )
     }

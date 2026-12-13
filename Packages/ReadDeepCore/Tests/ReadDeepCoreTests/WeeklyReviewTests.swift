@@ -122,6 +122,25 @@ struct WeeklyReviewTests {
         #expect(!doc.markdown.contains("关着的"))
     }
 
+    @Test("feedback joins the summary and can lead the questions")
+    func feedback() {
+        let doc = builder.build(
+            cards: [card("a", book: "A", at: 1, stance: .changed), card("b", book: "B", at: 2)],
+            feedback: [
+                FeedbackRecord(signal: .missed, createdAt: start.addingTimeInterval(3)),
+                FeedbackRecord(signal: .helped, createdAt: start.addingTimeInterval(4)),
+                FeedbackRecord(signal: .helped, createdAt: start.addingTimeInterval(5)),
+            ],
+            periodStart: start,
+            periodEnd: end,
+            periodLabel: "本周"
+        )
+        #expect(doc.helpedCount == 2)
+        #expect(doc.missedCount == 1)
+        #expect(doc.questions.first?.contains("没接住") == true)
+        #expect(doc.markdown.contains("帮到了 2 · 没接住 1"))
+    }
+
     @Test("the same input produces the same document")
     func deterministic() {
         let cards = [card("a", book: "A", at: 1), card("b", book: "B", at: 2)]

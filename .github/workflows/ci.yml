@@ -1,0 +1,40 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  core-tests:
+    name: Core tests (Swift 6)
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Swift version
+        run: swift --version
+      - name: swift test
+        run: swift test --package-path Packages/ReadDeepCore
+
+  app-build:
+    name: iOS app build
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install xcodegen
+        run: brew install xcodegen
+      - name: Generate project
+        working-directory: ios
+        run: xcodegen generate
+      - name: Build for simulator
+        working-directory: ios
+        run: |
+          xcodebuild -project ReadDeep.xcodeproj -scheme ReadDeep \
+            -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath ../build/DerivedData \
+            ARCHS=arm64 ONLY_ACTIVE_ARCH=YES CODE_SIGNING_ALLOWED=NO build
+      - name: Verify privacy manifest
+        run: |
+          APP="build/DerivedData/Build/Products/Debug-iphonesimulator/ReadDeep.app"
+          test -f "$APP/PrivacyInfo.xcprivacy"
+          plutil -lint "$APP/PrivacyInfo.xcprivacy"

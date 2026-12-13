@@ -232,3 +232,12 @@
   反馈、安全事件、诊断事件（此前安全/诊断会残留）。
 - 证据：种子后 feedback 2 / safety 2 / analytics 10 → 清空后全 0、卡片 0；重装后书架 4 本。
 - 测试：**447 + 227 = 674 全绿**。
+
+## 2026-12-13 — v0.5 收尾批次
+- 周复盘联动反馈：`Week​lyReviewDocument.feedback` + 帮到了/没接住/太像讲课统计、
+  规则问题（“这周有 N 轮没接住”）、Markdown 段落、复盘页统计行。
+- 卡片详情新增「回看历史」（读取 `reviews(of:)`，显示时间、四态与备注）。
+- 工程：GitHub Actions CI（Core 测试 + App 构建 + 隐私清单）；`scripts/cloudkit_ready.sh`
+  只读报告当前构建能否启用 CloudKit（当前输出 LOCAL ONLY）。
+- 文档：README 更新到 v0.5 状态与命令；新增 CHANGELOG（v0.1.0 → v0.4.1 + Unreleased）。
+- 测试：**448 + 227 = 675 全绿**；build SUCCEEDED；周复盘反馈截图 `v05-weekly-feedback.png`。

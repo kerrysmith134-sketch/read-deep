@@ -1,0 +1,51 @@
+# Changelog
+
+All notable changes to ReadDeep. The product design is frozen at PRD v0.5.3;
+this file records the engineering slices built on top of it.
+
+## Unreleased (v0.5.0)
+
+### Added
+- Local feedback ledger (`FeedbackEvent`): four-state turn feedback with
+  session/turn/model/move, a settings list and per-row deletion.
+- Safety: conservative first-person detector, a plain boundary-and-next-step
+  response, coaching stops (no feedback row, no further sends, no card draft)
+  and a local `SafetyEvent` kept for 180 days.
+- Local diagnostics: whitelisted `AnalyticsEvent` storage, 13-month retention
+  and a diagnostics export row.
+- Weekly review (P1): local aggregation of seven days of cards, four-state
+  calls, book list, feedback counts, rule-driven questions and Markdown.
+- Card review history read path; stances survive relaunch and appear in the
+  card detail sheet.
+- Automatic lightweight migration for existing SQLite stores; adding entities
+  no longer falls back to an in-memory store.
+- CI workflow (Core tests, app build, privacy manifest) and
+  `scripts/cloudkit_ready.sh` readiness report.
+
+## v0.4.1 — CloudKit readiness without entitlements
+- `ReadDeepStore.Mode.cloudKit` with a fail-closed entitlement check (macOS
+  `SecTask`, iOS build flag) so an unsigned build cannot crash on `CKContainer`.
+- `SyncStatus` and the CloudKit boot attempt with a local fallback toast.
+- Entitlements template + dual-device acceptance manual.
+
+## v0.4.0 — Voice input
+- Pure voice capture state machine (permission, on-device/online consent,
+  60 s cap, review-before-send) with 65 contract tests.
+- Apple Speech transcriber, recording bar and editable confirmation sheet.
+
+## v0.3.1 — Persistence polish
+- `setProgress` / `setGoal` writers, `editCard` book guard, resumable seeding.
+
+## v0.3.0 — SQLite runtime
+- `AppStore`/`ReadDeepStore` wiring, one-shot seeding through protocols,
+  genre-tag mapping, `-keychainProbe`, card book association.
+
+## v0.2.0 — BYOK networking + real core wiring
+- `OpenAICompatibleClient`, `URLSessionTransport`, `KeychainAPIKeyStore`.
+- Session now runs the real `CoachService` pipeline; export moved to a tested
+  `ExportService` (Markdown + JSON).
+
+## v0.1.0 — Vertical slice
+- Deterministic coach pipeline (stage machine, guardrails, prompt assembly,
+  JSON parse/retry/fallback), catalog ranking, in-memory + Core Data stores,
+  SwiftUI shelf/session/cards/settings, 224-test contract suite.

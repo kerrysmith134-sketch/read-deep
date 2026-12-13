@@ -58,6 +58,11 @@ struct CardDetailView: View {
                 stanceSection(card)
                     .padding(.top, 24)
 
+                if !history(card).isEmpty {
+                    historySection(card)
+                        .padding(.top, 28)
+                }
+
                 versionsSection(card)
                     .padding(.top, 28)
             }
@@ -190,6 +195,38 @@ struct CardDetailView: View {
                 .tracking(0.2)
                 .foregroundStyle(RDColor.ink)
                 .fixedSize(horizontal: false, vertical: true)
+        }
+    }
+
+    // MARK: History
+
+    private func history(_ card: CardSnapshot) -> [CardReviewRecord] {
+        app.reviewsByCard[card.id] ?? []
+    }
+
+    private func historySection(_ card: CardSnapshot) -> some View {
+        let records = history(card)
+        return VStack(alignment: .leading, spacing: 10) {
+            RDSectionHeader(title: "回看历史", detail: "\(records.count) 次")
+            ForEach(records) { record in
+                HStack(alignment: .firstTextBaseline, spacing: 10) {
+                    Text(RDDate.short(record.createdAt))
+                        .font(RDFont.uiTiny)
+                        .foregroundStyle(RDColor.faint)
+                        .frame(width: 64, alignment: .leading)
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text(record.stance.displayName)
+                            .font(RDFont.uiSmall)
+                            .foregroundStyle(RDColor.ink)
+                        if let note = record.note, !note.isEmpty {
+                            Text(note)
+                                .font(RDFont.serif(14, relativeTo: .subheadline))
+                                .foregroundStyle(RDColor.inkSecondary)
+                        }
+                    }
+                }
+                .accessibilityIdentifier("cardDetail.history")
+            }
         }
     }
 

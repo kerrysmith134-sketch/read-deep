@@ -1,8 +1,31 @@
 # 读透 ReadDeep
 
-> **状态（2026-12-10）**：v0.2 骨架开发中。设计仍为 v0.5.3 A 类回应稿；2026-12-10 起按 [SPEC v0.1](SPEC-v0.1.md) 并行开发可运行垂直切片（Core 包 + SwiftUI 骨架 + 测试），公开试点前的验收证据清单保持不变。
+> **状态（2026-12-13）**：v0.5 本地优先骨架完成。Core 领域引擎 + SwiftUI 全链路（引导/书架/加书/陪读/卡片/回看/周复盘/语音/设置）、SQLite 持久化、BYOK 客户端、本地反馈/安全/诊断事件均已落地；**670+ 条测试全绿**。CloudKit 真实双机同步、TestFlight 与公开上架仍需 Apple Developer 账号。
 >
 > **一句话**：AI 不替你读书，只陪你想。它看不到书，只根据你的表达，按体裁用不同方法追问；书、思考卡和数据都在你的 iPhone 与 iCloud 里。
+
+## 现在能做什么
+
+- 本地优先：SQLite 持久化，重启不丢；可选 iCloud 私有库（代码就绪，等账号启用）。
+- 陪读：六阶阶段机、6 个 GenreProfile、110 条招式、真 Prompt/护栏/JSON 输出/兜底；Demo LLM 离线可跑。
+- BYOK：OpenAI 兼容流式客户端 + Keychain；`scripts/verify_byok.sh` 用本地假 SSE 服务端跑真链路。
+- 语音：Apple Speech 端上优先，60 秒上限，转写必须确认才发送。
+- 卡片与回看：五字段、不可变版本、四态表态、周复盘（纯本地聚合）。
+- 隐私：本地诊断/反馈/安全事件（白名单 + 保留期）、Markdown/JSON/诊断导出、删除全部数据（含 Key）。
+- 无障碍：Dynamic Type、44pt 命中区；QA 报告见 [docs/qa](docs/qa/REPORT-2026-12-10.md)。
+
+## 本地开发
+
+```bash
+bash scripts/verify.sh core     # swift test（670+）
+bash scripts/verify.sh build    # xcodegen + iOS 模拟器构建 + 隐私清单校验
+bash scripts/verify.sh ui       # 构建 + 启动 + 截图
+bash scripts/verify_byok.sh     # 本地 SSE 假服务端 → 真实网络客户端 → CoachService
+bash scripts/cloudkit_ready.sh  # 报告当前构建能否启用 CloudKit
+```
+
+CI：[.github/workflows/ci.yml](.github/workflows/ci.yml)（macOS：Core 测试 + App 构建 + 隐私清单）。
+端到端应跑在真机/真账号上的项见 [CloudKit 手册](docs/cloudkit-dual-device.md) 与 [QA 报告](docs/qa/REPORT-2026-12-10.md)。
 
 ## 代码结构
 
@@ -11,8 +34,11 @@
 | [`Packages/ReadDeepCore`](Packages/ReadDeepCore) | 领域引擎（阶段机/上下文/Prompt/护栏/JSON 教练/卡片/检索/仓库），零依赖，`swift test` |
 | [`ios`](ios) | SwiftUI App（xcodegen 生成工程）；直接编译 Core 源码 |
 | [`prototype`](prototype) | v0.5.3 静态评审板、截图、旧原型（`prototype/ios-v053`，仅参考） |
-| [`SPEC-v0.1.md`](SPEC-v0.1.md) | 本轮开发契约、验收门、协作规则 |
+| [`SPEC-v0.1.md`](SPEC-v0.1.md) … `SPEC-v0.4.md` | 各轮开发契约、验收门、协作规则 |
 | [`docs/agent`](docs/agent) | 长期约定（MEMORY）与进度（checkpoint） |
+| [`docs/qa`](docs/qa/REPORT-2026-12-10.md) | 全链路测试报告与修复记录 |
+| [`docs/privacy-policy-draft.md`](docs/privacy-policy-draft.md) | 隐私政策草稿（待法务） |
+| [`CHANGELOG.md`](CHANGELOG.md) | 版本变更记录 |
 
 开发命令见 [MEMORY](docs/agent/MEMORY.md)；验收：`scripts/verify.sh all`。
 

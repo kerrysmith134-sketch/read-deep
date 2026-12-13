@@ -4,7 +4,7 @@ options:
   deploymentTarget:
     iOS: "18.0"
   createIntermediateGroups: true
-  xcodeVersion: "27.0"
+  xcodeVersion: "16.0"
 
 settings:
   base:

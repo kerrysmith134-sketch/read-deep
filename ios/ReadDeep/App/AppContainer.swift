@@ -212,6 +212,7 @@ final class AppContainer {
     private(set) var safetyLog: any SafetyEventLogging = InMemorySafetyLog()
     private(set) var feedbackLog: any FeedbackLogging = InMemoryFeedbackLog()
     private(set) var feedbackRecords: [FeedbackRecord] = []
+    private(set) var reviewsByCard: [UUID: [CardReviewRecord]] = [:]
     private(set) var safetySignal: SafetyCategory?
     /// Display-only card metadata (book/chapter/sources/review). Core has no
     /// fields for these, so they live in memory for this run; `card.bookID` is
@@ -685,7 +686,9 @@ final class AppContainer {
     /// Without this, stances (and the weekly review) reset on every launch.
     private func hydrateReviewStances() async {
         for card in confirmedCards {
-            guard let latest = try? await cards.reviews(of: card.id).first else { continue }
+            let history = (try? await cards.reviews(of: card.id)) ?? []
+            reviewsByCard[card.id] = history
+            guard let latest = history.first else { continue }
             var meta = meta(for: card.id)
             meta.stance = latest.stance
             if let note = latest.note { meta.reviewNote = note }
@@ -1462,6 +1465,7 @@ final class AppContainer {
         presentedDraft = nil
         cardMeta = [:]
         versionsByCard = [:]
+        reviewsByCard = [:]
         sessionTurns = []
         readPath = []
         archivePath = []
@@ -1488,9 +1492,11 @@ final class AppContainer {
             )
         }
         let label = "\(RDDate.day(start)) – \(RDDate.day(end.addingTimeInterval(-1)))"
+        let weeklyFeedback = feedbackRecords.filter { $0.createdAt >= start && $0.createdAt < end }
         return WeeklyReviewBuilder().build(
             cards: cards,
             notes: notes,
+            feedback: weeklyFeedback,
             periodStart: start,
             periodEnd: end,
             periodLabel: label

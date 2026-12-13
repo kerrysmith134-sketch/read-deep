@@ -23,6 +23,11 @@ struct WeeklyReviewView: View {
                 stats
                     .padding(.top, 22)
 
+                if !document.feedback.isEmpty {
+                    feedbackLine
+                        .padding(.top, 10)
+                }
+
                 if !document.cards.isEmpty {
                     section("这周的卡")
                     cardRows
@@ -79,6 +84,25 @@ struct WeeklyReviewView: View {
                 .foregroundStyle(RDColor.muted)
         }
         .frame(maxWidth: .infinity)
+    }
+
+    private var feedbackLine: some View {
+        HStack(spacing: 8) {
+            Text("这周反馈")
+                .font(RDFont.uiTiny)
+                .foregroundStyle(RDColor.faint)
+            Text("帮到了 \(document.helpedCount)")
+                .font(RDFont.uiTiny)
+                .foregroundStyle(RDColor.pine)
+            Text("没接住 \(document.missedCount)")
+                .font(RDFont.uiTiny)
+                .foregroundStyle(RDColor.accent)
+            if document.lectureCount > 0 {
+                Text("太像讲课 \(document.lectureCount)")
+                    .font(RDFont.uiTiny)
+                    .foregroundStyle(RDColor.muted)
+            }
+        }
     }
 
     private var divider: some View {
