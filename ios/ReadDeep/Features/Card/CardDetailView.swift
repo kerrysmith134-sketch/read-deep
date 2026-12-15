@@ -7,6 +7,7 @@ struct CardDetailView: View {
     let cardID: UUID
 
     @State private var showEdit = false
+    @State private var showDeleteConfirm = false
     @State private var note = ""
     @State private var noteSaved = false
 
@@ -45,6 +46,17 @@ struct CardDetailView: View {
                 }
             }
         }
+        .confirmationDialog("删除这张思考卡？", isPresented: $showDeleteConfirm, titleVisibility: .visible) {
+            Button("移到最近删除", role: .destructive) {
+                Task {
+                    await app.deleteCard(cardID)
+                    dismiss()
+                }
+            }
+            Button("取消", role: .cancel) {}
+        } message: {
+            Text("会保留 30 天，可在「档案 → 最近删除」恢复。版本和回看记录一起保留。")
+        }
     }
 
     private func content(_ card: CardSnapshot) -> some View {
@@ -65,6 +77,9 @@ struct CardDetailView: View {
 
                 versionsSection(card)
                     .padding(.top, 28)
+
+                deleteSection
+                    .padding(.top, 30)
             }
             .padding(.horizontal, RDSpace.page)
             .padding(.bottom, 40)
@@ -373,6 +388,33 @@ struct CardDetailView: View {
             .padding(.horizontal, 16)
             .padding(.vertical, 4)
             .background(RDColor.surface, in: RoundedRectangle(cornerRadius: RDRadius.md, style: .continuous))
+        }
+    }
+
+    private var deleteSection: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Button {
+                RDHaptic.tap()
+                showDeleteConfirm = true
+            } label: {
+                HStack(spacing: 8) {
+                    RDIcon(name: .trash, size: 14, lineWidth: 1.7)
+                    Text("删除这张卡")
+                        .font(RDFont.uiSmallMedium)
+                }
+                .foregroundStyle(RDColor.accent)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .frame(minHeight: 44)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(RDPressStyle(scale: 0.997))
+            .accessibilityIdentifier("cardDetail.delete")
+
+            Text("删除后有 30 天可以在「档案 → 最近删除」里恢复；30 天后连同版本与回看记录彻底删除。")
+                .font(RDFont.uiTiny)
+                .lineSpacing(4)
+                .foregroundStyle(RDColor.faint)
+                .fixedSize(horizontal: false, vertical: true)
         }
     }
 }

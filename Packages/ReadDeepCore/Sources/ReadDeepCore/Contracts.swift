@@ -257,6 +257,19 @@ public struct CardSnapshot: Identifiable, Codable, Sendable, Equatable {
     }
 }
 
+/// A soft-deleted card waiting in the 30-day trash. `deletedAt` is kept outside
+/// `CardSnapshot` so the live payload stays free of lifecycle metadata.
+public struct DeletedCardRecord: Identifiable, Sendable, Equatable {
+    public var card: CardSnapshot
+    public var deletedAt: Date
+    public var id: UUID { card.id }
+
+    public init(card: CardSnapshot, deletedAt: Date) {
+        self.card = card
+        self.deletedAt = deletedAt
+    }
+}
+
 public struct CardVersionSnapshot: Identifiable, Codable, Sendable, Equatable {
     public var id: UUID
     public var cardID: UUID
@@ -929,6 +942,13 @@ public protocol CardRepository: Sendable {
     /// Newest first. Empty when the card was never reviewed.
     func reviews(of cardID: UUID) async throws -> [CardReviewRecord]
     func deleteCard(cardID: UUID) async throws
+    /// Soft-deleted cards, newest deletion first.
+    func deletedCards() async throws -> [DeletedCardRecord]
+    /// Brings a soft-deleted card and its versions/reviews back to the archive.
+    func restoreCard(cardID: UUID) async throws
+    /// Hard-deletes cards whose deletion is older than `cutoff`; returns the
+    /// number removed. Used by the 30-day retention pass.
+    func purgeDeletedCards(olderThan cutoff: Date) async throws -> Int
     /// Hard-deletes every card, draft, version and review (no 30-day recovery).
     /// Used by "delete all data", where a soft delete would keep the text.
     func eraseAllCards() async throws

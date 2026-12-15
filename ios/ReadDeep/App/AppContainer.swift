@@ -9,6 +9,7 @@ enum AppRoute: Hashable {
     case book(UUID)
     case card(UUID)
     case weekly
+    case trash
 }
 
 enum ScreenshotScreen: String {
@@ -34,6 +35,7 @@ enum ScreenshotScreen: String {
     case safety
     case scope
     case memory
+    case trash
 }
 
 enum ScreenshotMode {
@@ -222,6 +224,7 @@ final class AppContainer {
 
     private(set) var entries: [ShelfEntrySnapshot] = []
     private(set) var confirmedCards: [CardSnapshot] = []
+    private(set) var deletedCards: [DeletedCardRecord] = []
     private(set) var drafts: [CardSnapshot] = []
     private(set) var notes: [CoachNoteSnapshot] = []
     private(set) var analytics: any EventLogging = InMemoryAnalytics()
@@ -434,6 +437,9 @@ final class AppContainer {
         _ = try? await sessions.pruneTurns(
             olderThan: RetentionPolicy.default.turnCutoff(now: .now)
         )
+        _ = try? await cards.purgeDeletedCards(
+            olderThan: RetentionPolicy.default.deletedCardCutoff(now: .now)
+        )
         await refreshAll()
         isBooting = false
         Task { await self.refreshSyncStatus() }
@@ -639,6 +645,12 @@ final class AppContainer {
         case .weekly:
             tab = .archive
             archivePath = [.weekly]
+        case .trash:
+            tab = .archive
+            if deletedCards.isEmpty, let card = confirmedCards.first {
+                await deleteCard(card.id)
+            }
+            archivePath = [.trash]
         case .safety:
             tab = .read
             if let book = catalog.book(titled: "乡土中国") {
@@ -716,6 +728,7 @@ final class AppContainer {
     func refreshAll() async {
         entries = ((try? await shelf.entries()) ?? []).map(withChapterOverlay)
         confirmedCards = (try? await cards.cards(bookID: nil)) ?? []
+        deletedCards = (try? await cards.deletedCards()) ?? []
         drafts = (try? await cards.drafts()) ?? []
         notes = (try? await coachNotes.notes()) ?? []
         feedbackRecords = await feedbackLog.feedbackEvents()
@@ -1403,6 +1416,23 @@ final class AppContainer {
             reviewNote: nil,
             lastReviewedAt: nil
         )
+    }
+
+    // MARK: Card trash (30-day restore)
+
+    func deleteCard(_ cardID: UUID) async {
+        try? await cards.deleteCard(cardID: cardID)
+        sessionMemoryCardIDs.remove(cardID)
+        await refreshAll()
+        RDHaptic.warning()
+        showToast("已移到最近删除 · 30 天内可恢复")
+    }
+
+    func restoreCard(_ cardID: UUID) async {
+        try? await cards.restoreCard(cardID: cardID)
+        await refreshAll()
+        RDHaptic.success()
+        showToast("已恢复到档案")
     }
 
     func loadVersions(for cardID: UUID) async {

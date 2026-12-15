@@ -17,7 +17,7 @@ actor DemoCardRepository: CardRepository {
         var card: CardSnapshot
         var sourceTurnIDs: [UUID]
         var confirmed: Bool
-        var deleted: Bool
+        var deletedAt: Date?
         var versions: [CardVersionSnapshot]
     }
 
@@ -33,14 +33,14 @@ actor DemoCardRepository: CardRepository {
     func cards(bookID: UUID?) async throws -> [CardSnapshot] {
         _ = bookID
         return orderedIDs().compactMap { id -> CardSnapshot? in
-            guard let stored = storage[id], stored.confirmed, !stored.deleted else { return nil }
+            guard let stored = storage[id], stored.confirmed, stored.deletedAt == nil else { return nil }
             return stored.card
         }
     }
 
     func drafts() async throws -> [CardSnapshot] {
         orderedIDs().compactMap { id -> CardSnapshot? in
-            guard let stored = storage[id], !stored.confirmed, !stored.deleted else { return nil }
+            guard let stored = storage[id], !stored.confirmed, stored.deletedAt == nil else { return nil }
             return stored.card
         }
     }
@@ -57,7 +57,7 @@ actor DemoCardRepository: CardRepository {
             card: card,
             sourceTurnIDs: sourceTurnIDs,
             confirmed: false,
-            deleted: false,
+            deletedAt: nil,
             versions: []
         )
         order.append(card.id)
@@ -133,7 +133,33 @@ actor DemoCardRepository: CardRepository {
     }
 
     func deleteCard(cardID: UUID) async throws {
-        storage[cardID]?.deleted = true
+        guard storage[cardID]?.confirmed == true else { return }
+        storage[cardID]?.deletedAt = Date()
+    }
+
+    func deletedCards() async throws -> [DeletedCardRecord] {
+        storage.values.compactMap { stored -> DeletedCardRecord? in
+            guard stored.confirmed, let deletedAt = stored.deletedAt else { return nil }
+            return DeletedCardRecord(card: stored.card, deletedAt: deletedAt)
+        }
+        .sorted { $0.deletedAt > $1.deletedAt }
+    }
+
+    func restoreCard(cardID: UUID) async throws {
+        guard storage[cardID]?.confirmed == true else { return }
+        storage[cardID]?.deletedAt = nil
+    }
+
+    func purgeDeletedCards(olderThan cutoff: Date) async throws -> Int {
+        let expired = storage.filter {
+            $0.value.deletedAt.map { $0 < cutoff } ?? false
+        }.map(\.key)
+        for id in expired {
+            storage.removeValue(forKey: id)
+            order.removeAll { $0 == id }
+            reviews.removeValue(forKey: id)
+        }
+        return expired.count
     }
 
     // MARK: Demo helpers

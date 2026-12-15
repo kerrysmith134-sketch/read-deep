@@ -532,6 +532,53 @@ public actor ReadDeepStore: ShelfRepository, SessionRepository, CardRepository, 
         }
     }
 
+    public func deletedCards() async throws -> [DeletedCardRecord] {
+        try withContext { context in
+            let cards: [ReadDeepThoughtCard] = try fetch(
+                ReadDeepThoughtCard.self,
+                entity: "ThoughtCard",
+                context: context,
+                predicate: NSPredicate(format: "deletedAt != nil"),
+                sort: [NSSortDescriptor(key: "deletedAt", ascending: false)]
+            )
+            return cards.compactMap { card in
+                guard let deletedAt = card.deletedAt else { return nil }
+                return DeletedCardRecord(card: card.snapshot, deletedAt: deletedAt)
+            }
+        }
+    }
+
+    public func restoreCard(cardID: UUID) async throws {
+        try withContext { context -> Void in
+            guard let card = try findCard(id: cardID, context: context) else { return }
+            card.deletedAt = nil
+            try save(context)
+        }
+    }
+
+    public func purgeDeletedCards(olderThan cutoff: Date) async throws -> Int {
+        try withContext { context in
+            let expired: [ReadDeepThoughtCard] = try fetch(
+                ReadDeepThoughtCard.self,
+                entity: "ThoughtCard",
+                context: context,
+                predicate: NSPredicate(format: "deletedAt != nil AND deletedAt < %@", cutoff as NSDate)
+            )
+            for card in expired {
+                let cardReviews: [ReadDeepReviewEvent] = try fetch(
+                    ReadDeepReviewEvent.self,
+                    entity: "ReviewEvent",
+                    context: context,
+                    predicate: NSPredicate(format: "cardID == %@", card.id)
+                )
+                for review in cardReviews { context.delete(review) }
+                context.delete(card)
+            }
+            try save(context)
+            return expired.count
+        }
+    }
+
     public func eraseAllCards() async throws {
         try withContext { context in
             let cards: [ReadDeepThoughtCard] = try fetch(
@@ -1094,7 +1141,7 @@ public actor InMemoryCardRepository: CardRepository {
     private var confirmedOrder: [UUID] = []
     private var versionsByCardID: [UUID: [CardVersionSnapshot]] = [:]
     private var reviews: [Review] = []
-    private var deletedCardIDs: Set<UUID> = []
+    private var deletedAtByID: [UUID: Date] = [:]
 
     public init() {}
 
@@ -1104,7 +1151,7 @@ public actor InMemoryCardRepository: CardRepository {
         confirmedOrder
             .reversed()
             .compactMap { confirmedByID[$0] }
-            .filter { !deletedCardIDs.contains($0.id) }
+            .filter { deletedAtByID[$0.id] == nil }
             .filter { bookID == nil || $0.bookID == bookID }
     }
 
@@ -1136,7 +1183,7 @@ public actor InMemoryCardRepository: CardRepository {
         confirmed.version = 1
         confirmedByID[cardID] = confirmed
         confirmedOrder.append(cardID)
-        deletedCardIDs.remove(cardID)
+        deletedAtByID.removeValue(forKey: cardID)
 
         let version = CardVersionSnapshot(
             cardID: cardID,
@@ -1150,7 +1197,7 @@ public actor InMemoryCardRepository: CardRepository {
     }
 
     public func editCard(cardID: UUID, with content: CardSnapshot, deviceID: String) async throws -> CardSnapshot {
-        guard let existing = confirmedByID[cardID], !deletedCardIDs.contains(cardID) else {
+        guard let existing = confirmedByID[cardID], deletedAtByID[cardID] == nil else {
             throw CoreError.invalidContext("confirmed card not found: \(cardID)")
         }
         let existingVersions = versionsByCardID[cardID] ?? []
@@ -1212,7 +1259,35 @@ public actor InMemoryCardRepository: CardRepository {
     }
 
     public func deleteCard(cardID: UUID) async throws {
-        deletedCardIDs.insert(cardID)
+        guard confirmedByID[cardID] != nil else { return }
+        deletedAtByID[cardID] = Date()
+    }
+
+    public func deletedCards() async throws -> [DeletedCardRecord] {
+        deletedAtByID.compactMap { id, deletedAt in
+            guard let card = confirmedByID[id] else { return nil }
+            return DeletedCardRecord(card: card, deletedAt: deletedAt)
+        }
+        .sorted { $0.deletedAt > $1.deletedAt }
+    }
+
+    public func restoreCard(cardID: UUID) async throws {
+        guard confirmedByID[cardID] != nil else {
+            throw CoreError.invalidContext("confirmed card not found: \(cardID)")
+        }
+        deletedAtByID.removeValue(forKey: cardID)
+    }
+
+    public func purgeDeletedCards(olderThan cutoff: Date) async throws -> Int {
+        let expired = deletedAtByID.filter { $0.value < cutoff }.map(\.key)
+        for id in expired {
+            deletedAtByID.removeValue(forKey: id)
+            confirmedByID.removeValue(forKey: id)
+            confirmedOrder.removeAll { $0 == id }
+            versionsByCardID.removeValue(forKey: id)
+            reviews.removeAll { $0.cardID == id }
+        }
+        return expired.count
     }
 
     public func eraseAllCards() async throws {
@@ -1222,7 +1297,7 @@ public actor InMemoryCardRepository: CardRepository {
         confirmedOrder.removeAll()
         versionsByCardID.removeAll()
         reviews.removeAll()
-        deletedCardIDs.removeAll()
+        deletedAtByID.removeAll()
     }
 }
 

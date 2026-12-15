@@ -47,6 +47,38 @@ struct ArchiveView: View {
                     .frame(maxWidth: .infinity)
                     .multilineTextAlignment(.center)
                     .padding(.top, 34)
+
+                if !app.deletedCards.isEmpty {
+                    NavigationLink(value: AppRoute.trash) {
+                        HStack(spacing: 12) {
+                            RDIcon(name: .trash, size: 15, lineWidth: 1.6)
+                                .foregroundStyle(RDColor.muted)
+                                .frame(width: 30, height: 30)
+                                .background(RDColor.line.opacity(0.45), in: Circle())
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text("最近删除")
+                                    .font(RDFont.uiSmall)
+                                    .foregroundStyle(RDColor.ink)
+                                Text("\(app.deletedCards.count) 张 · 30 天内可恢复")
+                                    .font(RDFont.uiTiny)
+                                    .foregroundStyle(RDColor.faint)
+                            }
+                            Spacer()
+                            RDIcon(name: .chevronRight, size: 13, lineWidth: 1.7)
+                                .foregroundStyle(RDColor.faint)
+                        }
+                        .padding(.horizontal, 16)
+                        .frame(minHeight: 62)
+                        .contentShape(Rectangle())
+                        .background(
+                            RDColor.surface,
+                            in: RoundedRectangle(cornerRadius: RDRadius.md, style: .continuous)
+                        )
+                    }
+                    .buttonStyle(RDPressStyle(scale: 0.997))
+                    .padding(.top, 18)
+                    .accessibilityIdentifier("archive.trash")
+                }
             }
             .padding(.horizontal, RDSpace.page)
             .padding(.top, 8)

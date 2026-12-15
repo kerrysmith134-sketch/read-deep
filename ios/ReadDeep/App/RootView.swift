@@ -105,6 +105,8 @@ struct RootView: View {
             CardDetailView(cardID: cardID)
         case .weekly:
             WeeklyReviewView(document: app.weeklyReviewDocument())
+        case .trash:
+            TrashView()
         }
     }
 }

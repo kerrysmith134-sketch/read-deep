@@ -273,3 +273,17 @@
   新截图路由：`-screen scope`、`-screen memory`。
 - **仍开**：真实供应商 / CloudKit 双机 / 真机语音（外部依赖）；章节管理、卡片删除恢复入口、
   清空后的 Book 目录元数据、无障碍 Toggle 命中区（上次 QA 残留）。
+
+## 2026-12-15 23:55 — 卡片最近删除 / 30 天恢复
+
+- **Core**：`DeletedCardRecord` + `CardRepository.deletedCards()/restoreCard()/purgeDeletedCards(olderThan:)`，
+  Core Data / InMemory / Demo 三实现。`deleteCard` 仍只写 `deletedAt`；恢复清回 nil，版本/回看保留；
+  过期清理同时移除 ReviewEvent（版本随关系 cascade）。`RetentionPolicy.deletedCardRetention = 30 天`。
+- **App**：`deletedCards` 进入刷新循环，启动时按 cutoff 清理；卡片详情底部新增「删除这张卡」二次确认；
+  档案底部在有删除卡时出现「最近删除 N 张」入口；新 `TrashView` 列出删除时间 / 剩余天数，可恢复；
+  新增截图路由 `-screen trash`（会删一张种子卡以截图，仅 QA 用）。
+- **验证**：Core **459 + 227 = 686 全绿**（新增 5 条 CardTrash 测试）；
+  `ReadDeepTrashUITests` 1/1（从档案进卡片 → 删除 → 最近删除 → 恢复 → 空态）；
+  build 成功；截图 `build/screens/v06-trash.png`；此前记忆授权 UI 测试仍过。
+- **仍开**：单次会话删除入口、章节管理、清空后的 Book 目录元数据、无障碍 Toggle 命中区；
+  真实供应商 / CloudKit 双机 / 真机语音。

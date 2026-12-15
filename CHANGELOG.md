@@ -25,6 +25,9 @@ this file records the engineering slices built on top of it.
   list in Settings; the session's "本次发送" sheet now lists the exact old
   cards and enabled preferences that will be sent and can toggle each one.
   New sessions default to the two newest allowed cards, capped at three.
+- Card trash (2026-12-15): delete a confirmed card from its detail; it stays
+  in 档案 → 最近删除 for 30 days with its versions and review history, can be
+  restored, and is hard-deleted (reviews too) after the retention cutoff.
 
 ### Fixed
 - Feedback-ledger delete was a dead tap target (10×12pt stroked icon); it is
