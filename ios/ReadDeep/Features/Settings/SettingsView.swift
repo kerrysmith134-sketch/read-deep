@@ -6,6 +6,7 @@ struct SettingsView: View {
 
     @State private var keyInput = ""
     @State private var showDeleteConfirm = false
+    @State private var showScreenshotMemory = false
 
     /// Accessibility sizes get the stacked row: kicker on its own line, then
     /// the value/control full width underneath. Below that the rows keep the
@@ -51,6 +52,23 @@ struct SettingsView: View {
 
                 section("记忆与隐私") {
                     VStack(spacing: 0) {
+                        NavigationLink {
+                            MemoryView()
+                        } label: {
+                            settingsRow(
+                                icon: .archive,
+                                title: "AI 记得什么",
+                                detail: memoryDetail
+                            ) {
+                                RDIcon(name: .chevronRight, size: 13, lineWidth: 1.7)
+                                    .foregroundStyle(RDColor.faint)
+                            }
+                        }
+                        .buttonStyle(RDPressStyle(scale: 0.997))
+                        .accessibilityIdentifier("settings.memory")
+
+                        RDDivider(inset: 58)
+
                         syncRow
                         RDDivider(inset: 58)
                         exportRow
@@ -154,6 +172,12 @@ struct SettingsView: View {
             Button("取消", role: .cancel) {}
         } message: {
             Text("书架、思考卡和草稿都会消失，且不能撤销。")
+        }
+        .navigationDestination(isPresented: $showScreenshotMemory) {
+            MemoryView()
+        }
+        .task {
+            if app.screenshot == .memory { showScreenshotMemory = true }
         }
     }
 
@@ -623,6 +647,15 @@ struct SettingsView: View {
 
     // MARK: Sync
 
+    private var memoryDetail: String {
+        if app.confirmedCards.isEmpty { return "还没有已确认的卡" }
+        if app.memoryEligibleCards.isEmpty { return "全部已关闭 · 可随时打开" }
+        let off = app.memoryDisabledCardIDs.count
+        return off == 0
+            ? "\(app.memoryEligibleCards.count) 张可带入 · 默认最近 2 张"
+            : "\(app.memoryEligibleCards.count) 张可带入 · 已关 \(off) 张"
+    }
+
     private var syncRow: some View {
         settingsRow(
             icon: .archive,
@@ -830,7 +863,7 @@ struct SettingsView: View {
 struct PrivacyView: View {
     private let sections: [(String, String, String)] = [
         ("01", "我不看你的书", "读透不存非公版全文，也不要求你上传。你写下的只是转述、例子，和一个位置。"),
-        ("02", "AI 看得到什么", "当前会话里你说的话，以及你允许带入的少量旧卡和陪读偏好。它看不到书的原文，也不会假装看过。"),
+        ("02", "AI 看得到什么", "当前会话里你说的话，以及你允许带入的少量旧卡和陪读偏好。你可以在「我的 → AI 记得什么」长期关掉某张卡，也可以在会话顶部的「本次发送」逐张取消。它看不到书的原文，也不会假装看过。"),
         ("03", "对话会发给谁", "只发给你在设置里选择的模型供应商，用它自己的额度。读透没有自己的服务器，也不转存对话；供应商如何处理，以它的条款为准。"),
         ("04", "数据在哪里", "当前版本只存在这台设备（本地 SQLite）。启用 iCloud 后同步到你的私有库；未登录时全部功能照样可用。会话轮次 90 天后在本机删除；诊断事件只记事件名与白名单字段，13 个月后删除；安全事件只记类别与状态，180 天后删除。"),
         ("05", "语音怎么处理", "只有你点麦克风才会启动；优先在本机识别，音频不保存，转写要你确认后才发送。拒绝权限就继续打字。"),

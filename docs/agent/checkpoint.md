@@ -256,3 +256,20 @@
 - **残留**：清空后 `ZBOOK` 留 4 条目录元数据；无障碍审计仍报 1 条小命中区（Toggle）与文本质感对比度误报；
   新页面审计曾挂起未强跑；真实供应商/CloudKit 双机/真机语音未验。
 - 报告：`docs/qa/REPORT-2026-12-13-v05.md`；截图：`build/screens/v05-final/`、`build/screens/v05check/`。
+
+## 2026-12-15 — 逐张旧卡授权（记忆范围）
+
+- **Core**：新增纯逻辑 `MemoryScope`：只允许未被永久关闭的卡；新会话默认最近 2 张、可调高到 3 张；
+  超过 3 张的 toggle 返回 false（界面就地解释）。6 条测试覆盖默认、跳过禁用、顺序、上限、释放位置与清空。
+- **App**：`AppSettings.memoryDisabledCardIDs` 持久化逐卡许可；`AppContainer` 在
+  `startSession` / `prepareSessionScreenshot` 时重置为最近 2 张可用卡；`buildContext` 只传
+  `sessionMemoryCards`（不再直接传全部 confirmedCards）。清空全部数据时一并重置。
+- **界面**：设置 → 记忆与隐私 →「AI 记得什么」新页（逐卡长期开关、来源、说明）；
+  「本次发送」浮层不再只显示数量：列出可带入的每张旧卡与已开启的偏好，可点按取消，
+  计数随选择实时变化，3 张上限有就地提示；会话顶部条同步为实际张数。
+- **验证**：Core 454 + 227 = **681 全绿**；新增 `ReadDeepTests` 记忆设置往返测试（2/2）；
+  `ReadDeepMemoryConsentUITests` 1/1（关掉 → 重启仍在 → 下次会话少一张旧卡，结束后清理）；
+  `scripts/verify.sh build` 成功；模拟器截图 `build/screens/v06-scope.png`、`build/screens/v06-memory.png`。
+  新截图路由：`-screen scope`、`-screen memory`。
+- **仍开**：真实供应商 / CloudKit 双机 / 真机语音（外部依赖）；章节管理、卡片删除恢复入口、
+  清空后的 Book 目录元数据、无障碍 Toggle 命中区（上次 QA 残留）。

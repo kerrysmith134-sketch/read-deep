@@ -32,6 +32,8 @@ enum ScreenshotScreen: String {
     case voiceReview
     case weekly
     case safety
+    case scope
+    case memory
 }
 
 enum ScreenshotMode {
@@ -91,6 +93,7 @@ struct AppSettings {
     static let selectedProviderIDKey = "readdeep.llm.provider"
     static let modelNameKey = "readdeep.llm.model"
     static let preferencesEnabledKey = "readdeep.preferences.enabled"
+    static let memoryDisabledCardIDsKey = "readdeep.memory.disabledCards"
     /// Set by "delete all data": the demo seed must never come back after the
     /// reader explicitly cleared it.
     static let demoDataClearedKey = "readdeep.demo.cleared"
@@ -132,6 +135,19 @@ struct AppSettings {
 
     func setPreferencesEnabled(_ enabled: Bool) {
         defaults.set(enabled, forKey: Self.preferencesEnabledKey)
+    }
+
+    /// Cards the reader switched off in "AI 记得什么". Stored as UUID strings
+    /// because UserDefaults has no native UUID-array type.
+    var memoryDisabledCardIDs: Set<UUID> {
+        Set(
+            (defaults.stringArray(forKey: Self.memoryDisabledCardIDsKey) ?? [])
+                .compactMap(UUID.init(uuidString:))
+        )
+    }
+
+    func setMemoryDisabledCardIDs(_ ids: Set<UUID>) {
+        defaults.set(ids.map(\.uuidString).sorted(), forKey: Self.memoryDisabledCardIDsKey)
     }
 
     var demoDataCleared: Bool {
@@ -254,6 +270,12 @@ final class AppContainer {
     var preferencesEnabled = true {
         didSet { persistSettings() }
     }
+    /// Per-card, cross-session consent. A disabled card is filtered before the
+    /// context builder ever sees it; the card itself stays in the archive.
+    private(set) var memoryDisabledCardIDs: Set<UUID> = []
+    /// The cards the active session may send. Starts at the two newest eligible
+    /// cards and can be toggled up to three from the "本次发送" sheet.
+    private(set) var sessionMemoryCardIDs: Set<UUID> = []
 
     // MARK: Session state
 
@@ -313,6 +335,7 @@ final class AppContainer {
         }
         modelName = settings.modelName ?? currentProvider.defaultModel
         preferencesEnabled = settings.preferencesEnabled ?? true
+        memoryDisabledCardIDs = settings.memoryDisabledCardIDs
         isRestoringPersistedState = false
 
         // QA hook (same family as `-screen`, `-empty`, `-keychainProbe`): force
@@ -321,6 +344,11 @@ final class AppContainer {
         if ProcessInfo.processInfo.arguments.contains("-resetOnboarding") {
             didOnboard = false
             settings.setOnboardingCompleted(false)
+        }
+        if ProcessInfo.processInfo.arguments.contains("-resetMemoryConsent") {
+            memoryDisabledCardIDs = []
+            sessionMemoryCardIDs = []
+            settings.setMemoryDisabledCardIDs([])
         }
     }
 
@@ -580,10 +608,15 @@ final class AppContainer {
         case .settings:
             tab = .settings
             prepareSettingsScreenshot()
+        case .memory:
+            tab = .settings
         case .card:
             tab = .read
             presentedDraft = DemoSeed.cardShowcase(catalog: catalog)
         case .session:
+            tab = .read
+            await prepareSessionScreenshot()
+        case .scope:
             tab = .read
             await prepareSessionScreenshot()
         case .bookDetail:
@@ -668,6 +701,7 @@ final class AppContainer {
         }
         let snapshot = (try? await sessions.session(id: created.id)) ?? created
         activeSession = ActiveSession(snapshot: snapshot, book: book, goal: goal)
+        resetSessionMemorySelection()
         sessionTurns = turns
         sessionStage = turns.last(where: { $0.stage != nil })?.stage ?? .challenge
     }
@@ -949,6 +983,61 @@ final class AppContainer {
         GenreTagMap.profile(for: book)
     }
 
+    // MARK: Session memory consent
+
+    /// Cards the reader still allows to be remembered, newest-first.
+    var memoryEligibleCards: [CardSnapshot] {
+        MemoryScope.eligible(from: confirmedCards, disabledCardIDs: memoryDisabledCardIDs)
+    }
+
+    /// The exact cards the active session will send. Ordering follows
+    /// `confirmedCards` (newest-first) so the scope sheet is predictable.
+    var sessionMemoryCards: [CardSnapshot] {
+        confirmedCards.filter { sessionMemoryCardIDs.contains($0.id) }
+    }
+
+    func isRemembered(_ cardID: UUID) -> Bool {
+        !memoryDisabledCardIDs.contains(cardID)
+    }
+
+    /// Persistent per-card switch ("AI 记得什么"). Turning a card off also
+    /// removes it from the current session immediately.
+    func setRemembered(_ cardID: UUID, _ remembered: Bool) {
+        if remembered {
+            memoryDisabledCardIDs.remove(cardID)
+        } else {
+            memoryDisabledCardIDs.insert(cardID)
+            sessionMemoryCardIDs.remove(cardID)
+        }
+        settings.setMemoryDisabledCardIDs(memoryDisabledCardIDs)
+        RDHaptic.select()
+        showToast(remembered ? "下次会话会记得这张卡" : "这张卡不再进入后续会话")
+    }
+
+    /// Toggle one card for the active session. Returns false at the 3-card
+    /// ceiling so the sheet can explain instead of silently ignoring the tap.
+    @discardableResult
+    func toggleSessionMemory(for cardID: UUID) -> Bool {
+        var scope = MemoryScope(includedCardIDs: sessionMemoryCardIDs)
+        let accepted = scope.toggle(cardID)
+        if accepted {
+            sessionMemoryCardIDs = scope.includedCardIDs
+            RDHaptic.select()
+        } else {
+            RDHaptic.warning()
+        }
+        return accepted
+    }
+
+    /// New sessions default to the two newest cards the reader has not switched
+    /// off. Called only at the start of a session, never mid-conversation.
+    private func resetSessionMemorySelection() {
+        sessionMemoryCardIDs = MemoryScope.defaultIncluded(
+            from: confirmedCards,
+            disabledCardIDs: memoryDisabledCardIDs
+        )
+    }
+
     func startSession(book: BookSnapshot) async {
         let profile = Self.coachProfile(for: book)
         guard let created = try? await sessions.createSession(bookID: book.id, goal: nil, profile: profile) else {
@@ -964,6 +1053,7 @@ final class AppContainer {
         await analytics.log(.sessionStart, props: ["mode": profile.mode?.rawValue ?? "none"])
         safetySignal = nil
         activeSession = ActiveSession(snapshot: created, book: book, goal: "")
+        resetSessionMemorySelection()
         sessionTurns = [opening]
         sessionStage = .retell
         streamingText = ""
@@ -1131,7 +1221,7 @@ final class AppContainer {
             profile: active.profile,
             stage: sessionStage,
             turns: turns,
-            cards: confirmedCards,
+            cards: sessionMemoryCards,
             notes: preferencesEnabled ? notes : []
         )
     }
@@ -1469,6 +1559,9 @@ final class AppContainer {
         apiKey = ""
         keyStatus = .missing
         chapterOverlay = [:]
+        memoryDisabledCardIDs = []
+        sessionMemoryCardIDs = []
+        settings.setMemoryDisabledCardIDs([])
         activeSession = nil
         presentedDraft = nil
         cardMeta = [:]

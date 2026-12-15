@@ -21,6 +21,10 @@ this file records the engineering slices built on top of it.
   no longer falls back to an in-memory store.
 - CI workflow (Core tests, app build, privacy manifest) and
   `scripts/cloudkit_ready.sh` readiness report.
+- Per-card memory consent (2026-12-15): a persistent "AI 记得什么" switch
+  list in Settings; the session's "本次发送" sheet now lists the exact old
+  cards and enabled preferences that will be sent and can toggle each one.
+  New sessions default to the two newest allowed cards, capped at three.
 
 ### Fixed
 - Feedback-ledger delete was a dead tap target (10×12pt stroked icon); it is

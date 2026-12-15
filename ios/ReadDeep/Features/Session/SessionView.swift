@@ -82,7 +82,12 @@ struct SessionView: View {
         } message: {
             Text("这次会把你说的话交给 Apple 的在线识别。装好离线模型后可以完全在本机识别。")
         }
-        .task { await prepareVoice() }
+        .task {
+            await prepareVoice()
+            if app.screenshot == .scope {
+                showScope = true
+            }
+        }
     }
 
     // MARK: Header
@@ -154,7 +159,7 @@ struct SessionView: View {
             showScope = true
         } label: {
             HStack(spacing: 8) {
-                Text("本次发送：你的输入 + \(min(app.confirmedCards.count, 3)) 张旧卡 + \(app.preferencesEnabled ? min(app.enabledNotes.count, 3) : 0) 条偏好")
+                Text("本次发送：你的输入 + \(app.sessionMemoryCards.count) 张旧卡 + \(app.preferencesEnabled ? min(app.enabledNotes.count, 3) : 0) 条偏好")
                     .font(RDFont.uiTiny)
                     // A privacy strip, not reading copy: let it stay compact so
                     // the conversation keeps the screen.
@@ -730,6 +735,8 @@ struct DataScopeSheet: View {
     @Environment(AppContainer.self) private var app
     @Environment(\.dismiss) private var dismiss
 
+    @State private var limitHint = false
+
     var body: some View {
         VStack(spacing: 0) {
             RDSheetHeader(
@@ -739,10 +746,10 @@ struct DataScopeSheet: View {
             )
 
             ScrollView {
-                VStack(alignment: .leading, spacing: 18) {
+                VStack(alignment: .leading, spacing: 22) {
                     row(icon: .pencil, title: "你的输入", detail: "刚才打的字，原样发送。")
-                    row(icon: .archive, title: "旧卡 \(min(app.confirmedCards.count, 3)) 张", detail: "只带标题与判断，用于接住上下文。")
-                    row(icon: .sliders, title: "陪读偏好 \(app.preferencesEnabled ? min(app.enabledNotes.count, 3) : 0) 条", detail: app.preferencesEnabled ? "你开启的观察，可在设置里关掉。" : "陪读偏好已关闭。")
+                    cardSection
+                    noteSection
                     row(icon: .spark, title: "供应商", detail: "\(app.currentProvider.displayName) · \(app.modelName)")
 
                     RDDivider()
@@ -764,6 +771,187 @@ struct DataScopeSheet: View {
         .presentationDragIndicator(.visible)
         .presentationCornerRadius(RDRadius.sheet)
         .presentationBackground(RDColor.paper)
+    }
+
+    // MARK: Cards
+
+    private var cardSection: some View {
+        VStack(alignment: .leading, spacing: 9) {
+            sectionHeader(
+                "旧卡",
+                trailing: "\(app.sessionMemoryCards.count) / \(MemoryScope.maxCardCount)"
+            )
+            Text("只带标题与判断。默认最近确认的 2 张；取消后，这张不发送。")
+                .font(RDFont.uiTiny)
+                .lineSpacing(3)
+                .foregroundStyle(RDColor.muted)
+                .fixedSize(horizontal: false, vertical: true)
+
+            if app.memoryEligibleCards.isEmpty {
+                Text("没有可用的旧卡（可能已在「我的 → AI 记得什么」里全部关掉）。")
+                    .font(RDFont.uiSmall)
+                    .foregroundStyle(RDColor.muted)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(.vertical, 4)
+            } else {
+                ForEach(app.memoryEligibleCards) { card in
+                    cardRow(card)
+                }
+            }
+
+            if limitHint {
+                Text("最多带 3 张。先取消一张，再选下一张。")
+                    .font(RDFont.uiTiny)
+                    .foregroundStyle(RDColor.accent)
+                    .transition(.opacity)
+            }
+        }
+        .animation(RDMotion.fade, value: limitHint)
+    }
+
+    private func cardRow(_ card: CardSnapshot) -> some View {
+        let selected = app.sessionMemoryCardIDs.contains(card.id)
+        let meta = app.meta(for: card.id)
+        let title = card.judgment.isEmpty ? card.title : card.judgment
+
+        return Button {
+            if app.toggleSessionMemory(for: card.id) {
+                limitHint = false
+            } else {
+                limitHint = true
+            }
+        } label: {
+            HStack(alignment: .top, spacing: 10) {
+                checkMark(selected)
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(title.isEmpty ? "未命名的思考卡" : title)
+                        .font(RDFont.serif(15, relativeTo: .subheadline))
+                        .lineSpacing(3)
+                        .foregroundStyle(RDColor.ink)
+                        .multilineTextAlignment(.leading)
+                        .lineLimit(2)
+                    if !meta.chapterTitle.isEmpty {
+                        Text(RDDate.short(meta.createdAt) + " · " + meta.chapterTitle)
+                            .font(RDFont.uiTiny)
+                            .foregroundStyle(RDColor.faint)
+                            .lineLimit(1)
+                    }
+                }
+                Spacer(minLength: 4)
+            }
+            .padding(12)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background {
+                RoundedRectangle(cornerRadius: 14, style: .continuous)
+                    .fill(selected ? RDColor.accentSoft.opacity(0.55) : RDColor.surface)
+            }
+            .overlay {
+                if !selected {
+                    RoundedRectangle(cornerRadius: 14, style: .continuous)
+                        .strokeBorder(RDColor.line, lineWidth: 1)
+                }
+            }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(RDPressStyle(scale: 0.995))
+        .accessibilityLabel("\(title)，\(selected ? "本次会发送" : "本次不发送")")
+        .accessibilityAddTraits(selected ? .isSelected : [])
+        .accessibilityIdentifier("scope.card.\(card.id.uuidString)")
+    }
+
+    // MARK: Notes
+
+    private var noteSection: some View {
+        VStack(alignment: .leading, spacing: 9) {
+            sectionHeader(
+                "陪读偏好",
+                trailing: "\(app.preferencesEnabled ? min(app.enabledNotes.count, MemoryScope.maxCardCount) : 0) / \(MemoryScope.maxCardCount)"
+            )
+
+            if !app.preferencesEnabled {
+                Text("陪读偏好在设置里已关闭，本次不会发送。")
+                    .font(RDFont.uiSmall)
+                    .foregroundStyle(RDColor.muted)
+                    .fixedSize(horizontal: false, vertical: true)
+            } else if app.enabledNotes.isEmpty {
+                Text("没有开启的陪读偏好。可在「我的」里开启。")
+                    .font(RDFont.uiSmall)
+                    .foregroundStyle(RDColor.muted)
+                    .fixedSize(horizontal: false, vertical: true)
+            } else {
+                ForEach(app.enabledNotes.prefix(MemoryScope.maxCardCount)) { note in
+                    noteRow(note)
+                }
+                Text("最多带入 3 条；点一下取消这一条。其余偏好仍在「我的」里。")
+                    .font(RDFont.uiTiny)
+                    .lineSpacing(3)
+                    .foregroundStyle(RDColor.faint)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+    }
+
+    private func noteRow(_ note: CoachNoteSnapshot) -> some View {
+        Button {
+            Task { await app.toggleNote(note) }
+        } label: {
+            HStack(alignment: .top, spacing: 10) {
+                checkMark(true)
+                Text(note.text)
+                    .font(RDFont.uiSmall)
+                    .lineSpacing(3)
+                    .foregroundStyle(RDColor.ink)
+                    .multilineTextAlignment(.leading)
+                    .fixedSize(horizontal: false, vertical: true)
+                Spacer(minLength: 4)
+            }
+            .padding(12)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(
+                RDColor.surface,
+                in: RoundedRectangle(cornerRadius: 14, style: .continuous)
+            )
+            .overlay {
+                RoundedRectangle(cornerRadius: 14, style: .continuous)
+                    .strokeBorder(RDColor.line, lineWidth: 1)
+            }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(RDPressStyle(scale: 0.995))
+        .accessibilityLabel("取消这条陪读偏好：\(note.text)")
+        .accessibilityIdentifier("scope.note.\(note.id.uuidString)")
+    }
+
+    // MARK: Shared
+
+    private func sectionHeader(_ title: String, trailing: String) -> some View {
+        HStack(alignment: .firstTextBaseline) {
+            Text(title)
+                .font(RDFont.uiSmallMedium)
+                .foregroundStyle(RDColor.ink)
+            Spacer()
+            Text(trailing)
+                .font(RDFont.uiTiny)
+                .foregroundStyle(RDColor.muted)
+        }
+    }
+
+    private func checkMark(_ selected: Bool) -> some View {
+        ZStack {
+            Circle()
+                .fill(selected ? RDColor.accent : Color.clear)
+                .frame(width: 20, height: 20)
+            if !selected {
+                Circle()
+                    .strokeBorder(RDColor.lineStrong, lineWidth: 1.4)
+                    .frame(width: 20, height: 20)
+            }
+            if selected {
+                RDIcon(name: .check, size: 10, lineWidth: 2.2)
+                    .foregroundStyle(RDColor.onAccent)
+            }
+        }
+        .padding(.top, 1)
     }
 
     private func row(icon: RDIconName, title: String, detail: String) -> some View {
