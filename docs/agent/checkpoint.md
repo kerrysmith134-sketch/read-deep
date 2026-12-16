@@ -299,8 +299,10 @@
   三实现；书详情列出「陪读记录」（日期、轮数、目标），单次删除需确认且不动思考卡；
   「直接离开」现在真正删除该会话（此前只清内存）。
 - **清空全部**：`clearAllData` 调用 `shelf.eraseAllBooks()`，Book 行与其 chaptersJSON 归零。
-- **无障碍**：settings / memory 的 Toggle 加 44pt min-height（audit 仍报一条无 label 的
-  hit area，无法归因，保留为残余）。
+- **无障碍**：设置页的三个 `Toggle`（偏好总开关 + 每条偏好）换成 `RDSwitch`（Button 版、
+  51×44 命中区，`accessibilityLabel`/value 保留）；诊断枚举已无 <44pt 的 button/switch。
+  audit 仍报一条无 element/label 的 hit-area（诊断显示还有 15pt 高的 TextField/Menu label
+  与程序化 tab 图标是 other 类型；无法只凭 audit 归因），保留为残余。
 - **验证**：Core **468 + 227 = 695 全绿**（新增 ChapterTitles 5 + SessionHistory 4）；
   UI 新增 `ReadDeepChapterUITests` 1/1（加章 → 改名入口 → 删章 → 计数还原）、
   `ReadDeepSessionDeleteUITests` 1/1；`ReadDeepTrashUITests` / `ReadDeepMemoryConsentUITests` 单跑通过；

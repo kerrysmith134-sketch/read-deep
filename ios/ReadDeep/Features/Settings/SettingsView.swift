@@ -542,15 +542,13 @@ struct SettingsView: View {
     }
 
     private var preferencesSwitch: some View {
-        Toggle("", isOn: Binding(
-            get: { app.preferencesEnabled },
-            set: { app.preferencesEnabled = $0 }
-        ))
-        .labelsHidden()
-        .tint(RDColor.accent)
-        .frame(minHeight: 44)
-        .accessibilityLabel("陪读偏好")
-        .accessibilityIdentifier("settings.preferencesToggle")
+        RDSwitch(
+            isOn: app.preferencesEnabled,
+            accessibilityLabel: "陪读偏好",
+            accessibilityIdentifier: "settings.preferencesToggle"
+        ) {
+            app.preferencesEnabled.toggle()
+        }
     }
 
     private func noteRow(_ note: CoachNoteSnapshot) -> some View {
@@ -600,14 +598,13 @@ struct SettingsView: View {
     }
 
     private func noteToggle(_ note: CoachNoteSnapshot) -> some View {
-        Toggle("", isOn: Binding(
-            get: { note.enabled },
-            set: { _ in Task { await app.toggleNote(note) } }
-        ))
-        .labelsHidden()
-        .tint(RDColor.accent)
-        .frame(minHeight: 44)
-        .accessibilityLabel("开关这条偏好：\(note.text)")
+        RDSwitch(
+            isOn: note.enabled,
+            accessibilityLabel: "开关这条偏好：\(note.text)",
+            accessibilityIdentifier: "settings.note.toggle.\(note.id.uuidString)"
+        ) {
+            Task { await app.toggleNote(note) }
+        }
     }
 
     private func noteDelete(_ note: CoachNoteSnapshot) -> some View {

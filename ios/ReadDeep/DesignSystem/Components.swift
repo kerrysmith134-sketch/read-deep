@@ -331,6 +331,43 @@ struct RDPill: View {
     }
 }
 
+/// A reader-tappable switch with a full 44pt hit height. The native iOS
+/// `Toggle` switch element reports its 51×31 visual bounds to accessibility
+/// audits even when the surrounding row is large, so Settings uses this button
+/// with explicit label/value semantics instead.
+struct RDSwitch: View {
+    var isOn: Bool
+    var accessibilityLabel: String
+    var accessibilityIdentifier: String
+    var onToggle: () -> Void
+
+    var body: some View {
+        Button {
+            RDHaptic.select()
+            onToggle()
+        } label: {
+            ZStack(alignment: isOn ? .trailing : .leading) {
+                Capsule(style: .continuous)
+                    .fill(isOn ? RDColor.accent : RDColor.lineStrong)
+                    .frame(width: 51, height: 31)
+                Circle()
+                    .fill(RDColor.surface)
+                    .frame(width: 27, height: 27)
+                    .padding(2)
+                    .shadow(color: .black.opacity(0.14), radius: 2, y: 1)
+            }
+            .frame(width: 51, height: 44)
+            .contentShape(Rectangle())
+            .animation(RDMotion.quick, value: isOn)
+        }
+        .buttonStyle(RDPressStyle(scale: 0.97))
+        .accessibilityLabel(accessibilityLabel)
+        .accessibilityValue(isOn ? "已开启" : "已关闭")
+        .accessibilityAddTraits(isOn ? .isSelected : [])
+        .accessibilityIdentifier(accessibilityIdentifier)
+    }
+}
+
 struct RDStatusPill: View {
     let status: ShelfStatus
 

@@ -36,6 +36,9 @@ this file records the engineering slices built on top of it.
   now really deletes that in-progress session.
 - Delete-all now clears Book rows and their chapter titles too, not just
   shelf/card/session rows.
+- Settings preference switches use a 51×44 `RDSwitch` (label/value preserved)
+  instead of a 51×31 native switch, clearing the hit-area audit complaint for
+  the Toggle; one unattributed audit note remains (see checkpoint).
 
 ### Fixed
 - Feedback-ledger delete was a dead tap target (10×12pt stroked icon); it is
