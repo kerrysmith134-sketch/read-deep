@@ -548,6 +548,7 @@ struct SettingsView: View {
         ))
         .labelsHidden()
         .tint(RDColor.accent)
+        .frame(minHeight: 44)
         .accessibilityLabel("陪读偏好")
         .accessibilityIdentifier("settings.preferencesToggle")
     }
@@ -605,6 +606,7 @@ struct SettingsView: View {
         ))
         .labelsHidden()
         .tint(RDColor.accent)
+        .frame(minHeight: 44)
         .accessibilityLabel("开关这条偏好：\(note.text)")
     }
 

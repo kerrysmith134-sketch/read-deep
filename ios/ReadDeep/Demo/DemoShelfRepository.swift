@@ -4,6 +4,7 @@ import Foundation
 /// protocol and adds two demo-only helpers (status-at-add and progress).
 actor DemoShelfRepository: ShelfRepository {
     private var entries: [ShelfEntrySnapshot] = []
+    private var chapterTitlesByBook: [UUID: [String]] = [:]
 
     // MARK: Core protocol
 
@@ -35,6 +36,19 @@ actor DemoShelfRepository: ShelfRepository {
         entries.remove(at: index)
     }
 
+    func chapterTitles(for bookID: UUID) async throws -> [String]? {
+        chapterTitlesByBook[bookID]
+    }
+
+    func setChapterTitles(_ titles: [String], for bookID: UUID) async throws {
+        chapterTitlesByBook[bookID] = titles
+    }
+
+    func eraseAllBooks() async throws {
+        entries.removeAll()
+        chapterTitlesByBook.removeAll()
+    }
+
     // MARK: Demo helpers
 
     func add(_ book: BookSnapshot, status: ShelfStatus) throws -> ShelfEntrySnapshot {
@@ -62,7 +76,7 @@ actor DemoShelfRepository: ShelfRepository {
         guard let index = entries.firstIndex(where: { $0.id == entryID }) else {
             throw ShelfError.entryNotFound(entryID)
         }
-        let total = DemoChapters.total(for: entries[index].book)
+        let total = chapterTotal(for: entries[index].book)
         entries[index].progressChapter = min(entries[index].progressChapter + 1, total - 1)
         entries[index].lastOpenedAt = .now
         return entries[index]
@@ -75,7 +89,7 @@ actor DemoShelfRepository: ShelfRepository {
         entries[index].status = .finished
         entries[index].progressChapter = max(
             entries[index].progressChapter,
-            DemoChapters.total(for: entries[index].book) - 1
+            chapterTotal(for: entries[index].book) - 1
         )
         return entries[index]
     }
@@ -84,15 +98,20 @@ actor DemoShelfRepository: ShelfRepository {
         guard let index = entries.firstIndex(where: { $0.id == entryID }) else {
             throw ShelfError.entryNotFound(entryID)
         }
-        let total = DemoChapters.total(for: entries[index].book)
+        let total = chapterTotal(for: entries[index].book)
         entries[index].progressChapter = min(max(chapter, 0), total - 1)
     }
 
     func removeAll() {
         entries.removeAll()
+        chapterTitlesByBook.removeAll()
     }
 
     private var readingCount: Int {
         entries.filter { $0.status == .reading }.count
+    }
+
+    private func chapterTotal(for book: BookSnapshot) -> Int {
+        max(chapterTitlesByBook[book.id]?.count ?? DemoChapters.total(for: book), 1)
     }
 }

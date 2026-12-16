@@ -858,6 +858,8 @@ public struct SessionSnapshot: Codable, Sendable, Equatable {
     public var stage: ReadingStage
     public var turnCount: Int
     public var isFinished: Bool
+    /// When the session was started (for the book's 陪读记录 list).
+    public var createdAt: Date
 
     public init(
         id: UUID = UUID(),
@@ -866,7 +868,8 @@ public struct SessionSnapshot: Codable, Sendable, Equatable {
         profile: ProfileContext,
         stage: ReadingStage = .retell,
         turnCount: Int = 0,
-        isFinished: Bool = false
+        isFinished: Bool = false,
+        createdAt: Date = Date()
     ) {
         self.id = id
         self.bookID = bookID
@@ -875,6 +878,7 @@ public struct SessionSnapshot: Codable, Sendable, Equatable {
         self.stage = stage
         self.turnCount = turnCount
         self.isFinished = isFinished
+        self.createdAt = createdAt
     }
 }
 
@@ -911,6 +915,14 @@ public protocol ShelfRepository: Sendable {
     func remove(entryID: UUID) async throws
     /// Persists the chapter the reader is on. Negative values clamp to 0.
     func setProgress(entryID: UUID, chapter: Int) async throws
+    /// Reader-managed chapter titles for a book. `nil` means "never set" and
+    /// lets the app seed the catalog defaults; `[]` means the reader deleted
+    /// every chapter and must not be re-seeded.
+    func chapterTitles(for bookID: UUID) async throws -> [String]?
+    func setChapterTitles(_ titles: [String], for bookID: UUID) async throws
+    /// Hard-deletes every Book record (used by "delete all data"); shelf
+    /// entries and chapter titles stored on the book go with it.
+    func eraseAllBooks() async throws
 }
 
 public protocol SessionRepository: Sendable {
@@ -922,6 +934,11 @@ public protocol SessionRepository: Sendable {
     func finish(sessionID: UUID) async throws
     /// Updates the one-line goal; nil or blank clears it.
     func setGoal(_ goal: String?, for sessionID: UUID) async throws
+    /// Every session, newest first (book detail's 陪读记录 list).
+    func allSessions() async throws -> [SessionSnapshot]
+    /// Hard-deletes one session and its turns. Cards are separate records and
+    /// keep their own lifecycle.
+    func deleteSession(id: UUID) async throws
     /// Hard-deletes every session and its turns. Used by "delete all data".
     func eraseAllSessions() async throws
     /// Hard-deletes turns created before `cutoff` and returns how many were

@@ -353,7 +353,7 @@ extension ReadDeepFlowUITests {
                 for: [.contrast, .dynamicType, .hitRegion, .sufficientElementDescription, .textClipped]
             ) { issue in
                 let element = issue.element
-                print("A11Y-ISSUE|\(screen)|\(issue.auditType)|\(issue.compactDescription)|label=\(element?.label ?? "-")|id=\(element?.identifier ?? "-")")
+                print("A11Y-ISSUE|\(screen)|\(issue.auditType)|\(issue.compactDescription)|label=\(element?.label ?? "-")|id=\(element?.identifier ?? "-")|desc=\(element?.debugDescription.replacingOccurrences(of: "\n", with: " ") ?? "-")")
                 return true
             }
         } catch {

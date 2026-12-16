@@ -58,7 +58,7 @@ struct SessionView: View {
                 Task { await app.endSession() }
             }
             Button("直接离开", role: .destructive) {
-                app.abandonSession()
+                Task { await app.abandonSession() }
             }
             Button("继续聊", role: .cancel) {}
         } message: {
@@ -277,7 +277,7 @@ struct SessionView: View {
     }
 
     private var stageChapter: some View {
-        Text(DemoChapters.title(for: book, chapterIndex: chapterIndex))
+        Text(app.chapterTitle(for: book, at: chapterIndex))
             .font(RDFont.uiTiny)
             .tracking(0.8)
             .foregroundStyle(RDColor.faint)

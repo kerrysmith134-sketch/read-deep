@@ -36,6 +36,7 @@ enum ScreenshotScreen: String {
     case scope
     case memory
     case trash
+    case chapters
 }
 
 enum ScreenshotMode {
@@ -213,16 +214,12 @@ final class AppContainer {
     /// True until the store opened + seeded, so the first frame is a light
     /// placeholder instead of "书架还是空的".
     private(set) var isBooting = true
-    /// Chapters advanced in this run.
-    ///
-    /// `ShelfRepository` has no progress writer (plan-v0.3 gap A), so the value
-    /// is display-only and resets on relaunch — the database keeps the store's
-    /// own `progressChapter`.
-    private var chapterOverlay: [UUID: Int] = [:]
-
     // MARK: Cached snapshots
 
     private(set) var entries: [ShelfEntrySnapshot] = []
+    /// Reader-managed chapters, loaded for every shelf book. A missing key
+    /// falls back to the catalog defaults; an empty array is intentional.
+    private(set) var chapterTitlesByBook: [UUID: [String]] = [:]
     private(set) var confirmedCards: [CardSnapshot] = []
     private(set) var deletedCards: [DeletedCardRecord] = []
     private(set) var drafts: [CardSnapshot] = []
@@ -283,6 +280,7 @@ final class AppContainer {
     // MARK: Session state
 
     private(set) var activeSession: ActiveSession?
+    private(set) var sessionHistory: [SessionSnapshot] = []
     private(set) var sessionTurns: [TurnSnapshot] = []
     private(set) var sessionStage: ReadingStage = .retell
     private(set) var isThinking = false
@@ -630,6 +628,11 @@ final class AppContainer {
             if let book = catalog.book(titled: "乡土中国") {
                 readPath = [.book(book.id)]
             }
+        case .chapters:
+            tab = .read
+            if let book = catalog.book(titled: "乡土中国") ?? entries.first?.book {
+                readPath = [.book(book.id)]
+            }
         case .addBook:
             tab = .read
             addBookPreview = catalog.book(titled: "人类简史")
@@ -726,10 +729,12 @@ final class AppContainer {
     }
 
     func refreshAll() async {
-        entries = ((try? await shelf.entries()) ?? []).map(withChapterOverlay)
+        entries = (try? await shelf.entries()) ?? []
+        await reloadChapterTitles()
         confirmedCards = (try? await cards.cards(bookID: nil)) ?? []
         deletedCards = (try? await cards.deletedCards()) ?? []
         drafts = (try? await cards.drafts()) ?? []
+        sessionHistory = (try? await sessions.allSessions()) ?? []
         notes = (try? await coachNotes.notes()) ?? []
         feedbackRecords = await feedbackLog.feedbackEvents()
         await hydrateReviewStances()
@@ -748,16 +753,6 @@ final class AppContainer {
             if let note = latest.note { meta.reviewNote = note }
             cardMeta[card.id] = meta
         }
-    }
-
-    /// Applies the in-run chapter overlay (see `chapterOverlay`). The store's
-    /// own `progressChapter` is the floor; the overlay can only move forward.
-    private func withChapterOverlay(_ entry: ShelfEntrySnapshot) -> ShelfEntrySnapshot {
-        guard let chapter = chapterOverlay[entry.id],
-              chapter > entry.progressChapter else { return entry }
-        var copy = entry
-        copy.progressChapter = chapter
-        return copy
     }
 
     private func writeExportFile() async {
@@ -951,31 +946,116 @@ final class AppContainer {
         showToast("《\(entry.book.title)》移出书架，思考卡还在")
     }
 
-    func advanceChapter(_ shelfEntry: ShelfEntrySnapshot) async {
-        if let demo = demoBackend {
-            _ = try? await demo.shelf.advanceProgress(entryID: shelfEntry.id)
-        } else {
-            let total = DemoChapters.total(for: shelfEntry.book)
-            let current = entry(forBookID: shelfEntry.book.id)?.progressChapter
-                ?? shelfEntry.progressChapter
-            try? await shelf.setProgress(
-                entryID: shelfEntry.id,
-                chapter: min(current + 1, max(total - 1, 0))
-            )
+    // MARK: Chapters
+
+    /// Always returns the current titles for the reader. Falls back to the
+    /// catalog defaults only before the first load has happened.
+    func chapterTitles(for book: BookSnapshot) -> [String] {
+        chapterTitlesByBook[book.id] ?? DemoChapters.titles(for: book)
+    }
+
+    func chapterCount(for book: BookSnapshot) -> Int {
+        chapterTitles(for: book).count
+    }
+
+    func chapterTitle(for book: BookSnapshot, at index: Int) -> String {
+        let titles = chapterTitles(for: book)
+        guard !titles.isEmpty else { return "未分章" }
+        return titles[min(max(index, 0), titles.count - 1)]
+    }
+
+    /// Loads every shelf book's titles; a missing record is seeded once from
+    /// the bundled catalog defaults. `[]` is preserved (the reader deleted all).
+    private func reloadChapterTitles() async {
+        var map: [UUID: [String]] = [:]
+        for entry in entries {
+            let bookID = entry.book.id
+            let stored: [String]?
+            do {
+                stored = try await shelf.chapterTitles(for: bookID)
+            } catch {
+                stored = nil
+            }
+            if let stored {
+                map[bookID] = stored
+            } else {
+                let defaults = DemoChapters.titles(for: entry.book)
+                try? await shelf.setChapterTitles(defaults, for: bookID)
+                map[bookID] = defaults
+            }
+        }
+        chapterTitlesByBook = map
+    }
+
+    func addChapter(to book: BookSnapshot, title: String) async {
+        var titles = chapterTitles(for: book)
+        guard titles.count < 200 else {
+            showToast("最多 200 章")
+            return
+        }
+        let trimmed = title.trimmingCharacters(in: .whitespacesAndNewlines)
+        let finalTitle = trimmed.isEmpty ? "第 \(titles.count + 1) 章" : trimmed
+        titles.append(finalTitle)
+        try? await shelf.setChapterTitles(titles, for: book.id)
+        chapterTitlesByBook[book.id] = titles
+        RDHaptic.success()
+        showToast("已添加第 \(titles.count) 章")
+    }
+
+    @discardableResult
+    func renameChapter(in book: BookSnapshot, at index: Int, to newTitle: String) async -> Bool {
+        var titles = chapterTitles(for: book)
+        guard titles.indices.contains(index) else { return false }
+        let trimmed = newTitle.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else {
+            showToast("章节名不能为空")
+            return false
+        }
+        titles[index] = trimmed
+        try? await shelf.setChapterTitles(titles, for: book.id)
+        chapterTitlesByBook[book.id] = titles
+        RDHaptic.success()
+        showToast("已改名")
+        return true
+    }
+
+    func deleteChapter(in book: BookSnapshot, at index: Int) async {
+        var titles = chapterTitles(for: book)
+        guard titles.indices.contains(index) else { return }
+        let removed = titles.remove(at: index)
+        try? await shelf.setChapterTitles(titles, for: book.id)
+        chapterTitlesByBook[book.id] = titles
+
+        if let currentEntry = entry(forBookID: book.id) {
+            var current = currentEntry.progressChapter
+            if index < current {
+                current -= 1
+            }
+            current = max(0, min(current, max(titles.count - 1, 0)))
+            try? await shelf.setProgress(entryID: currentEntry.id, chapter: current)
         }
         await refreshAll()
-        let current = entry(forBookID: shelfEntry.book.id)?.progressChapter ?? shelfEntry.progressChapter
-        let chapter = DemoChapters.title(for: shelfEntry.book, chapterIndex: current)
-        showToast("读到第 \(current + 1) 章 · \(chapter)")
+        showToast("已删除「\(removed)」")
+    }
+
+    func advanceChapter(_ shelfEntry: ShelfEntrySnapshot) async {
+        let book = shelfEntry.book
+        let total = chapterCount(for: book)
+        guard total > 0 else {
+            showToast("还没有章节，先在「章节」里加一章")
+            return
+        }
+        let current = entry(forBookID: book.id)?.progressChapter ?? shelfEntry.progressChapter
+        try? await shelf.setProgress(entryID: shelfEntry.id, chapter: min(current + 1, total - 1))
+        await refreshAll()
+        let after = entry(forBookID: book.id)?.progressChapter ?? current
+        showToast("读到第 \(after + 1) 章 · \(chapterTitle(for: book, at: after))")
     }
 
     func markFinished(_ shelfEntry: ShelfEntrySnapshot) async {
-        if let demo = demoBackend {
-            _ = try? await demo.shelf.markFinished(entryID: shelfEntry.id)
-        } else {
-            try? await shelf.setStatus(entryID: shelfEntry.id, status: .finished)
-            chapterOverlay[shelfEntry.id] = max(DemoChapters.total(for: shelfEntry.book) - 1, 0)
-        }
+        let total = chapterCount(for: shelfEntry.book)
+        try? await shelf.setStatus(entryID: shelfEntry.id, status: .finished)
+        try? await shelf.setProgress(entryID: shelfEntry.id, chapter: max(total - 1, 0))
         await refreshAll()
         showToast("《\(shelfEntry.book.title)》标为读完")
     }
@@ -1355,11 +1435,20 @@ final class AppContainer {
         await refreshAll()
     }
 
-    func abandonSession() {
+    func abandonSession() async {
+        guard let active = activeSession else { return }
+        try? await sessions.deleteSession(id: active.id)
         activeSession = nil
         sessionTurns = []
         isThinking = false
         streamingText = ""
+        await refreshAll()
+    }
+
+    func deleteSession(_ sessionID: UUID) async {
+        try? await sessions.deleteSession(id: sessionID)
+        await refreshAll()
+        showToast("这次陪读记录已删除")
     }
 
     func deleteFeedback(id: UUID) async {
@@ -1573,6 +1662,9 @@ final class AppContainer {
             for entry in (try? await shelf.entries()) ?? [] {
                 try? await shelf.remove(entryID: entry.id)
             }
+            // Books hold the (now optional) chapter titles; clear those rows
+            // too so "delete all data" leaves no catalog metadata behind.
+            try? await shelf.eraseAllBooks()
             // Hard delete: `deleteCard` is a 30-day soft delete, which would
             // leave card text in the database after "delete all data".
             try? await cards.eraseAllCards()
@@ -1588,7 +1680,7 @@ final class AppContainer {
         try? keyStore.removeKey(for: currentProvider.id)
         apiKey = ""
         keyStatus = .missing
-        chapterOverlay = [:]
+        chapterTitlesByBook = [:]
         memoryDisabledCardIDs = []
         sessionMemoryCardIDs = []
         settings.setMemoryDisabledCardIDs([])

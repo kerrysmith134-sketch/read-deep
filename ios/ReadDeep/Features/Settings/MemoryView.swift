@@ -105,6 +105,7 @@ struct MemoryView: View {
             }
         }
         .tint(RDColor.accent)
+        .frame(minHeight: 44)
         .padding(.horizontal, 12)
         .padding(.vertical, 14)
         .frame(minHeight: 62)

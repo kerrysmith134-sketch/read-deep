@@ -164,7 +164,7 @@ struct ShelfView: View {
     private func readingSection(_ book: BookSnapshot) -> some View {
         let entry = app.entry(forBookID: book.id)
         let chapterIndex = entry?.progressChapter ?? 0
-        let total = DemoChapters.total(for: book)
+        let total = app.chapterCount(for: book)
         let cardCount = app.cards(forBookID: book.id).count
         return VStack(alignment: .leading, spacing: 0) {
             RDSectionHeader(title: "正在读", detail: "最多同时读 2 本")
@@ -177,7 +177,7 @@ struct ShelfView: View {
 
                     progressFooter(
                         total: total,
-                        filled: chapterIndex + 1,
+                        filled: total == 0 ? 0 : min(chapterIndex + 1, total),
                         cardCount: cardCount
                     )
                 }
@@ -190,7 +190,11 @@ struct ShelfView: View {
                 .rdShadow()
             }
             .buttonStyle(RDPressStyle(scale: 0.99))
-            .accessibilityLabel("\(book.title)，\(book.author)，第 \(chapterIndex + 1) 章")
+            .accessibilityLabel(
+                total == 0
+                ? "\(book.title)，\(book.author)，未分章"
+                : "\(book.title)，\(book.author)，第 \(min(chapterIndex + 1, total)) 章"
+            )
             .accessibilityHint("打开书")
             .accessibilityIdentifier("shelf.readingCard")
 
@@ -308,7 +312,7 @@ struct ShelfView: View {
     }
 
     private func chapterTitle(_ book: BookSnapshot, chapterIndex: Int) -> some View {
-        Text(DemoChapters.title(for: book, chapterIndex: chapterIndex))
+        Text(app.chapterTitle(for: book, at: chapterIndex))
             .font(RDFont.serif(14, relativeTo: .subheadline))
             .foregroundStyle(RDColor.inkSecondary)
             .lineLimit(2)
@@ -317,7 +321,7 @@ struct ShelfView: View {
 
     private func progressFooter(total: Int, filled: Int, cardCount: Int) -> some View {
         VStack(spacing: 10) {
-            RDProgressDashes(total: total, filled: filled)
+            RDProgressDashes(total: max(total, 1), filled: filled)
             if typeSize.isAccessibilitySize {
                 // Two captions on one line collide once they scale; stack them.
                 VStack(alignment: .leading, spacing: 4) {
@@ -336,7 +340,7 @@ struct ShelfView: View {
     }
 
     private func chapterCount(filled: Int, total: Int) -> some View {
-        Text("第 \(filled) 章 / 共 \(total) 章")
+        Text(total == 0 ? "还没有章节" : "第 \(filled) 章 / 共 \(total) 章")
             .font(RDFont.uiTiny)
             .tracking(0.4)
             .foregroundStyle(RDColor.muted)
@@ -361,7 +365,9 @@ struct ShelfView: View {
                     Text(entry.book.title)
                         .font(RDFont.serif(17, relativeTo: .headline))
                         .foregroundStyle(RDColor.ink)
-                    Text("第 \(entry.progressChapter + 1) 章 / 共 \(DemoChapters.total(for: entry.book)) 章")
+                    Text(app.chapterCount(for: entry.book) == 0
+                         ? "还没有章节"
+                         : "第 \(min(entry.progressChapter + 1, app.chapterCount(for: entry.book))) 章 / 共 \(app.chapterCount(for: entry.book)) 章")
                         .font(RDFont.uiTiny)
                         .foregroundStyle(RDColor.muted)
                 }

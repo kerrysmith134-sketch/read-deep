@@ -53,6 +53,15 @@ actor DemoSessionRepository: SessionRepository {
         sessions[sessionID]?.goal = (trimmed?.isEmpty ?? true) ? nil : trimmed
     }
 
+    func allSessions() async throws -> [SessionSnapshot] {
+        sessions.values.sorted { $0.createdAt > $1.createdAt }
+    }
+
+    func deleteSession(id: UUID) async throws {
+        sessions.removeValue(forKey: id)
+        turnsBySession.removeValue(forKey: id)
+    }
+
     func eraseAllSessions() async throws {
         sessions.removeAll()
         turnsBySession.removeAll()

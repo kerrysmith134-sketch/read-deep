@@ -221,6 +221,36 @@ public actor ReadDeepStore: ShelfRepository, SessionRepository, CardRepository, 
         }
     }
 
+    public func chapterTitles(for bookID: UUID) async throws -> [String]? {
+        try withContext { context -> [String]? in
+            guard let book = try findBook(id: bookID, context: context) else { return nil }
+            guard let json = book.chaptersJSON,
+                  let data = json.data(using: .utf8) else { return nil }
+            return try? JSONDecoder().decode([String].self, from: data)
+        }
+    }
+
+    public func setChapterTitles(_ titles: [String], for bookID: UUID) async throws {
+        try withContext { context -> Void in
+            guard let book = try findBook(id: bookID, context: context) else { return }
+            let data = try JSONEncoder().encode(titles)
+            book.chaptersJSON = String(data: data, encoding: .utf8)
+            try save(context)
+        }
+    }
+
+    public func eraseAllBooks() async throws {
+        try withContext { context -> Void in
+            let books: [ReadDeepBook] = try fetch(
+                ReadDeepBook.self,
+                entity: "Book",
+                context: context
+            )
+            for book in books { context.delete(book) }
+            try save(context)
+        }
+    }
+
     // MARK: SessionRepository
 
     public func createSession(bookID: UUID, goal: String?, profile: ProfileContext) async throws -> SessionSnapshot {
@@ -321,6 +351,27 @@ public actor ReadDeepStore: ShelfRepository, SessionRepository, CardRepository, 
             guard let session = try findSession(id: sessionID, context: context) else { return }
             let trimmed = goal?.trimmingCharacters(in: .whitespacesAndNewlines)
             session.goal = (trimmed?.isEmpty ?? true) ? nil : trimmed
+            try save(context)
+        }
+    }
+
+    public func allSessions() async throws -> [SessionSnapshot] {
+        try withContext { context in
+            let sessions: [ReadDeepSession] = try fetch(
+                ReadDeepSession.self,
+                entity: "ReadingSession",
+                context: context,
+                sort: [NSSortDescriptor(key: "createdAt", ascending: false)]
+            )
+            return sessions.map(\.snapshot)
+        }
+    }
+
+    public func deleteSession(id: UUID) async throws {
+        try withContext { context -> Void in
+            guard let session = try findSession(id: id, context: context) else { return }
+            // The turns relationship is cascade-delete, so its transcript goes too.
+            context.delete(session)
             try save(context)
         }
     }
@@ -998,6 +1049,7 @@ public actor ReadDeepStore: ShelfRepository, SessionRepository, CardRepository, 
 public actor InMemoryShelfRepository: ShelfRepository {
     private let activeReadingLimit: Int
     private var storedEntries: [ShelfEntrySnapshot] = []
+    private var chapterTitlesByBook: [UUID: [String]] = [:]
 
     public init(books: [BookSnapshot] = []) {
         self.activeReadingLimit = SessionLimits.default.maxActiveBooks
@@ -1041,6 +1093,19 @@ public actor InMemoryShelfRepository: ShelfRepository {
 
     public func remove(entryID: UUID) async throws {
         storedEntries.removeAll { $0.id == entryID }
+    }
+
+    public func chapterTitles(for bookID: UUID) async throws -> [String]? {
+        chapterTitlesByBook[bookID]
+    }
+
+    public func setChapterTitles(_ titles: [String], for bookID: UUID) async throws {
+        chapterTitlesByBook[bookID] = titles
+    }
+
+    public func eraseAllBooks() async throws {
+        storedEntries.removeAll()
+        chapterTitlesByBook.removeAll()
     }
 }
 
@@ -1092,6 +1157,15 @@ public actor InMemorySessionRepository: SessionRepository {
         let trimmed = goal?.trimmingCharacters(in: .whitespacesAndNewlines)
         session.goal = (trimmed?.isEmpty ?? true) ? nil : trimmed
         sessions[sessionID] = session
+    }
+
+    public func allSessions() async throws -> [SessionSnapshot] {
+        sessions.values.sorted { $0.createdAt > $1.createdAt }
+    }
+
+    public func deleteSession(id: UUID) async throws {
+        sessions.removeValue(forKey: id)
+        storedTurns.removeValue(forKey: id)
     }
 
     public func eraseAllSessions() async throws {

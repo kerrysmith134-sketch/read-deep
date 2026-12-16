@@ -40,6 +40,8 @@ final class ReadDeepBook: NSManagedObject {
     @NSManaged var pinyinInitials: String?
     @NSManaged var hotScore: Double
     @NSManaged var createdAt: Date
+    /// JSON array of chapter titles; optional via lightweight migration.
+    @NSManaged var chaptersJSON: String?
     @NSManaged var shelfEntries: Set<ReadDeepShelfEntry>
     @NSManaged var sessions: Set<ReadDeepSession>
 }
@@ -209,7 +211,8 @@ extension ReadDeepSession {
             profile: Self.decodeProfile(profileJSON),
             stage: ReadingStage(rawValue: stage) ?? .retell,
             turnCount: Int(turnCount),
-            isFinished: isFinished
+            isFinished: isFinished,
+            createdAt: createdAt
         )
     }
 
@@ -328,7 +331,7 @@ enum ReadDeepModel {
             string("id"), string("title"), string("author"), string("genre"),
             optionalString("subgenre"), optionalString("isbn"), optionalString("workKey"),
             optionalString("pinyin"), optionalString("pinyinInitials"),
-            double("hotScore", default: 0), date("createdAt"),
+            double("hotScore", default: 0), date("createdAt"), optionalString("chaptersJSON"),
         ])
 
         let shelfEntries = entity("ShelfEntry", ReadDeepShelfEntry.self, attributes: [

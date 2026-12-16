@@ -9,6 +9,8 @@ struct BookDetailView: View {
 
     @State private var limitMessage: String?
     @State private var showRemoveConfirm = false
+    @State private var showChapterEditor = false
+    @State private var pendingDeleteSession: SessionSnapshot?
 
     private var book: BookSnapshot? { app.book(forID: bookID) }
     private var entry: ShelfEntrySnapshot? { app.entry(forBookID: bookID) }
@@ -30,6 +32,11 @@ struct BookDetailView: View {
         }
         .background(RDColor.paper.ignoresSafeArea())
         .toolbar(.hidden, for: .navigationBar)
+        .task {
+            if app.screenshot == .chapters {
+                showChapterEditor = true
+            }
+        }
     }
 
     private func content(_ book: BookSnapshot) -> some View {
@@ -44,6 +51,8 @@ struct BookDetailView: View {
                 if let entry {
                     progressCard(entry, book: book)
                         .padding(.bottom, 18)
+                    chapterManagerRow(entry, book: book)
+                        .padding(.bottom, 18)
                     primaryActions(entry, book: book)
                 } else {
                     notOnShelf(book)
@@ -51,6 +60,11 @@ struct BookDetailView: View {
 
                 cardsSection(book)
                     .padding(.top, 30)
+
+                if !sessions(for: book).isEmpty {
+                    sessionsSection(book)
+                        .padding(.top, 30)
+                }
 
                 if entry != nil {
                     removeRow
@@ -79,6 +93,22 @@ struct BookDetailView: View {
             Button("取消", role: .cancel) {}
         } message: {
             Text("思考卡不随书删除，还会留在档案里。")
+        }
+        .sheet(isPresented: $showChapterEditor) {
+            ChapterEditorView(bookID: bookID)
+        }
+        .confirmationDialog("删除这次陪读记录？", isPresented: Binding(
+            get: { pendingDeleteSession != nil },
+            set: { if !$0 { pendingDeleteSession = nil } }
+        ), titleVisibility: .visible) {
+            Button("删除这次记录", role: .destructive) {
+                guard let session = pendingDeleteSession else { return }
+                pendingDeleteSession = nil
+                Task { await app.deleteSession(session.id) }
+            }
+            Button("取消", role: .cancel) { pendingDeleteSession = nil }
+        } message: {
+            Text("这次对话和轮次会被删除；已确认的思考卡不受影响。")
         }
     }
 
@@ -233,17 +263,21 @@ struct BookDetailView: View {
     // MARK: Progress
 
     private func progressCard(_ entry: ShelfEntrySnapshot, book: BookSnapshot) -> some View {
-        let total = DemoChapters.total(for: book)
+        let total = app.chapterCount(for: book)
         let chapter = entry.progressChapter
         return VStack(alignment: .leading, spacing: 14) {
             progressHeader(chapter: chapter, total: total)
 
-            Text(DemoChapters.title(for: book, chapterIndex: chapter))
+            Text(total == 0 ? "还没有章节" : app.chapterTitle(for: book, at: chapter))
                 .font(RDFont.serif(22, relativeTo: .title3))
                 .foregroundStyle(RDColor.ink)
                 .fixedSize(horizontal: false, vertical: true)
 
-            RDProgressDashes(total: total, filled: chapter + 1, height: 3)
+            RDProgressDashes(
+                total: max(total, 1),
+                filled: total == 0 ? 0 : min(chapter + 1, total),
+                height: 3
+            )
 
             if entry.status == .reading {
                 progressActions(entry)
@@ -257,7 +291,9 @@ struct BookDetailView: View {
 
     @ViewBuilder
     private func progressHeader(chapter: Int, total: Int) -> some View {
-        let caption = "第 \(chapter + 1) 章 / 共 \(total) 章"
+        let caption = total == 0
+            ? "还没有章节"
+            : "第 \(min(chapter + 1, total)) 章 / 共 \(total) 章"
         if typeSize.isAccessibilitySize {
             VStack(alignment: .leading, spacing: 4) {
                 Text("进度")
@@ -283,6 +319,40 @@ struct BookDetailView: View {
                     .foregroundStyle(RDColor.faint)
             }
         }
+    }
+
+    private func chapterManagerRow(_ entry: ShelfEntrySnapshot, book: BookSnapshot) -> some View {
+        let total = app.chapterCount(for: book)
+        return Button {
+            RDHaptic.tap()
+            showChapterEditor = true
+        } label: {
+            HStack(spacing: 12) {
+                VStack(alignment: .leading, spacing: 3) {
+                    Text("章节")
+                        .font(RDFont.uiSmallMedium)
+                        .foregroundStyle(RDColor.ink)
+                    Text(total == 0
+                         ? "还没有章节 · 点这里添加"
+                         : "第 \(min(entry.progressChapter + 1, total)) 章 · \(app.chapterTitle(for: book, at: entry.progressChapter)) · 共 \(total) 章")
+                        .font(RDFont.uiTiny)
+                        .foregroundStyle(RDColor.muted)
+                        .lineLimit(2)
+                        .multilineTextAlignment(.leading)
+                }
+                Spacer(minLength: 8)
+                RDIcon(name: .chevronRight, size: 13, lineWidth: 1.7)
+                    .foregroundStyle(RDColor.faint)
+            }
+            .padding(.horizontal, 16)
+            .frame(minHeight: 56)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(RDColor.surface, in: RoundedRectangle(cornerRadius: RDRadius.md, style: .continuous))
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(RDPressStyle(scale: 0.997))
+        .accessibilityIdentifier("book.chapters")
+        .accessibilityLabel(total == 0 ? "章节，还没有章节，点这里添加" : "章节，共 \(total) 章，编辑")
     }
 
     @ViewBuilder
@@ -389,6 +459,67 @@ struct BookDetailView: View {
                 }
             }
         }
+    }
+
+    // MARK: Sessions
+
+    private func sessions(for book: BookSnapshot) -> [SessionSnapshot] {
+        app.sessionHistory.filter { $0.bookID == book.id }
+    }
+
+    private func sessionsSection(_ book: BookSnapshot) -> some View {
+        let rows = sessions(for: book)
+        return VStack(alignment: .leading, spacing: 0) {
+            RDSectionHeader(title: "陪读记录", detail: "\(rows.count) 次")
+
+            VStack(spacing: 0) {
+                ForEach(Array(rows.enumerated()), id: \.element.id) { index, session in
+                    sessionRow(session)
+                    if index != rows.count - 1 {
+                        RDDivider()
+                    }
+                }
+            }
+
+            Text("对话轮次在本机保留 90 天；删除记录不会删除已经确认的思考卡。")
+                .font(RDFont.uiTiny)
+                .lineSpacing(3)
+                .foregroundStyle(RDColor.faint)
+                .fixedSize(horizontal: false, vertical: true)
+                .padding(.top, 8)
+        }
+    }
+
+    private func sessionRow(_ session: SessionSnapshot) -> some View {
+        let goal = session.goal?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        return HStack(alignment: .top, spacing: 10) {
+            VStack(alignment: .leading, spacing: 4) {
+                Text(goal.isEmpty ? "这次没有写目标" : goal)
+                    .font(RDFont.serif(16, relativeTo: .body))
+                    .lineSpacing(4)
+                    .foregroundStyle(goal.isEmpty ? RDColor.muted : RDColor.ink)
+                    .lineLimit(2)
+                    .multilineTextAlignment(.leading)
+                    .fixedSize(horizontal: false, vertical: true)
+                Text("\(RDDate.short(session.createdAt)) · \(session.turnCount) 轮 · \(session.isFinished ? "已结束" : "进行中")")
+                    .font(RDFont.uiTiny)
+                    .foregroundStyle(RDColor.muted)
+            }
+            Spacer(minLength: 6)
+            Button {
+                RDHaptic.tap()
+                pendingDeleteSession = session
+            } label: {
+                RDIcon(name: .trash, size: 15, lineWidth: 1.6)
+                    .foregroundStyle(RDColor.muted)
+                    .frame(width: 44, height: 44)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(RDPressStyle())
+            .accessibilityLabel("删除这次陪读记录")
+            .accessibilityIdentifier("book.session.delete.\(session.id.uuidString)")
+        }
+        .padding(.vertical, 10)
     }
 
     // MARK: Cards

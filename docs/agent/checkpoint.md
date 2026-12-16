@@ -287,3 +287,23 @@
   build 成功；截图 `build/screens/v06-trash.png`；此前记忆授权 UI 测试仍过。
 - **仍开**：单次会话删除入口、章节管理、清空后的 Book 目录元数据、无障碍 Toggle 命中区；
   真实供应商 / CloudKit 双机 / 真机语音。
+
+## 2026-12-16 09:50 — 章节管理 + 陪读记录删除 + 清空收尾
+
+- **章节**：`ReadDeepBook.chaptersJSON`（optional，轻量迁移）；`ShelfRepository` 增
+  `chapterTitles(for:)` / `setChapterTitles(_:for:)` / `eraseAllBooks()`（Core Data / InMemory / Demo）。
+  App 缓存并在首次加载时用 `DemoChapters` 播一次种；`[]` 与 `nil` 区分（删空后不会复活）。
+  书详情新增「章节」入口；`ChapterEditorView` 支持改名 / 删除（确认）/ 追加，上限 200。
+  删除章节会同步调整 shelf 进度；书架、书详情、会话的章节标题改读 `app.chapterTitles`。
+- **会话记录**：`SessionSnapshot.createdAt` + `SessionRepository.allSessions()` / `deleteSession(id:)`
+  三实现；书详情列出「陪读记录」（日期、轮数、目标），单次删除需确认且不动思考卡；
+  「直接离开」现在真正删除该会话（此前只清内存）。
+- **清空全部**：`clearAllData` 调用 `shelf.eraseAllBooks()`，Book 行与其 chaptersJSON 归零。
+- **无障碍**：settings / memory 的 Toggle 加 44pt min-height（audit 仍报一条无 label 的
+  hit area，无法归因，保留为残余）。
+- **验证**：Core **468 + 227 = 695 全绿**（新增 ChapterTitles 5 + SessionHistory 4）；
+  UI 新增 `ReadDeepChapterUITests` 1/1（加章 → 改名入口 → 删章 → 计数还原）、
+  `ReadDeepSessionDeleteUITests` 1/1；`ReadDeepTrashUITests` / `ReadDeepMemoryConsentUITests` 单跑通过；
+  旧「直接离开」用例通过；build 成功；截图 `build/screens/v06-chapters.png`、`v06-book-detail.png`。
+  新路由：`-screen chapters`。
+- **仍开**：仅真实外部链路（真实供应商 Key、CloudKit 双机、真机语音）；无账号/真机无法闭环。

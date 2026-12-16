@@ -28,6 +28,14 @@ this file records the engineering slices built on top of it.
 - Card trash (2026-12-15): delete a confirmed card from its detail; it stays
   in 档案 → 最近删除 for 30 days with its versions and review history, can be
   restored, and is hard-deleted (reviews too) after the retention cutoff.
+- Chapter management (2026-12-16): reader-managed chapter titles stored on the
+  book (optional `chaptersJSON`, seeded once from catalog defaults); rename,
+  delete and append up to 200; deleting a chapter adjusts reading progress.
+- Session history (2026-12-16): book detail lists past 陪读 records with their
+  goal and turn count; deleting one removes its transcript only. "直接离开"
+  now really deletes that in-progress session.
+- Delete-all now clears Book rows and their chapter titles too, not just
+  shelf/card/session rows.
 
 ### Fixed
 - Feedback-ledger delete was a dead tap target (10×12pt stroked icon); it is
