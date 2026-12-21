@@ -170,7 +170,8 @@ public struct ContextBuilder: Sendable {
         stage: ReadingStage,
         turns: [TurnSnapshot],
         cards: [CardSnapshot],
-        notes: [CoachNoteSnapshot]
+        notes: [CoachNoteSnapshot],
+        readerCases: ReaderCaseSelection = ReaderCaseSelection()
     ) -> CoachContext {
         let trimmedGoal: String? = {
             guard let goal else { return nil }
@@ -194,7 +195,8 @@ public struct ContextBuilder: Sendable {
             stage: stage,
             recentTurns: recentTurns,
             authorizedCards: authorizedCards,
-            coachNotes: coachNotes
+            coachNotes: coachNotes,
+            readerCases: readerCases
         )
     }
 }
@@ -266,6 +268,16 @@ public struct PromptAssembler: Sendable {
             lines.append("陪读偏好：")
             for note in context.coachNotes.prefix(3) {
                 lines.append("- \(note.text)")
+            }
+        }
+        if !context.readerCases.isEmpty {
+            lines.append("这个读者过去类似情境（是偏好，不是事实）：")
+            for item in context.readerCases.positives.prefix(2) {
+                lines.append("+ 当他说「\(item.situation)」时，你用了 \(item.moveID)；他说：帮到了。")
+            }
+            for item in context.readerCases.negatives.prefix(2) {
+                let label = item.signal == .lecture ? "太像讲课" : "没接住"
+                lines.append("- 当他说「\(item.situation)」时，你用了 \(item.moveID)；他说：\(label)。")
             }
         }
         lines.append("")

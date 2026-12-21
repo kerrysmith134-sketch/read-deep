@@ -3,6 +3,21 @@
 All notable changes to ReadDeep. The product design is frozen at PRD v0.5.3;
 this file records the engineering slices built on top of it.
 
+## v0.7.0 — 2026-12-21 · ReaderCase 本读者案例库（23 轮 TDD）
+
+- **ReaderCase**（PRD 学习闭环 L2）：反馈 → 「情境 → 招式 → 反应」案例 → 下次检索。
+  - `ReaderCaseBuilder`：skipped 不入库；trim + 80 字上限；换行折叠；空 move/空情境拒绝。
+  - `ReaderCaseRetriever`：同 genre 过滤，同 stage > 同 move > 新近；同一 turn 只取最新反馈；
+    每侧 ≤2 条；空情境防御。
+  - `ReaderCaseLogging`：Core Data / 内存 / Demo；newest-first、删除、清空；200 条上限。
+- **注入**：`CoachContext.readerCases`（白名单 6→7）→ `ContextBuilder` 透传 →
+  `PromptAssembler` 在 `[Context]` 写「这个读者过去类似情境（是偏好，不是事实）」。
+- **App 接线**：反馈落库同时生成案例；`lastCoachMoveID` 记录上一招；每轮 `buildContext`
+  检索并注入；`clearAllData` 一并清空；`-readerCaseProbe` QA 钩子。
+- **证据**：**494 + 227 = 721 测试全绿**（+26）；旧库迁移 `ZREADERCASE` 表出现、书架 4 本未丢；
+  QA 钩子实测 `practical | transfer | prac_action | helped` 落库 1 条，clearAll 归零。
+- 台账：`docs/agent/tdd-v0.7-reader-case.md`（23 轮 red→green 逐轮记录）。
+
 ## v0.6.0 — 2026-12-21 · Visual iteration（纸与墨 v2）
 
 - **Section 刻度**：`RDSectionHeader` 与设置、周复盘的小节标题统一加 3pt 朱砂刻度，

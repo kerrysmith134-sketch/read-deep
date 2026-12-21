@@ -32,7 +32,7 @@ struct ContextBuilderTests {
         #expect(context.stage == .challenge)
     }
 
-    @Test("the context exposes exactly the six whitelisted fields and no book metadata")
+    @Test("the context exposes exactly the seven whitelisted fields and no book metadata")
     func noBookMetadataFields() {
         let context = builder.build(
             goal: nil,
@@ -43,7 +43,21 @@ struct ContextBuilderTests {
             notes: []
         )
         let labels = Mirror(reflecting: context).children.compactMap(\.label)
-        #expect(labels == ["goal", "profile", "stage", "recentTurns", "authorizedCards", "coachNotes"])
+        #expect(labels == ["goal", "profile", "stage", "recentTurns", "authorizedCards", "coachNotes", "readerCases"])
+
+        // The reader's own cases are a whitelisted context input too. They may
+        // carry a situation, a move id and a feedback signal — never a book.
+        let sample = ReaderCase(
+            profile: .literature,
+            stage: .retell,
+            moveID: "m1",
+            signal: .helped,
+            situation: "一句话"
+        )
+        let caseLabels = Mirror(reflecting: sample).children.compactMap(\.label)
+        for forbidden in ["title", "author", "bookID", "bookTitle", "authorName"] {
+            #expect(!caseLabels.contains(forbidden))
+        }
     }
 
     // MARK: - goal

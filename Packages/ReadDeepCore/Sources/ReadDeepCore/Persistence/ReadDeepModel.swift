@@ -142,6 +142,19 @@ final class ReadDeepFeedbackEvent: NSManagedObject {
     @NSManaged var createdAt: Date
 }
 
+@objc(ReadDeepReaderCase)
+final class ReadDeepReaderCase: NSManagedObject {
+    @NSManaged var id: String
+    @NSManaged var turnID: String?
+    @NSManaged var sessionID: String?
+    @NSManaged var profile: String
+    @NSManaged var stage: String
+    @NSManaged var moveID: String
+    @NSManaged var signal: String
+    @NSManaged var situation: String
+    @NSManaged var createdAt: Date
+}
+
 @objc(ReadDeepSafetyEvent)
 final class ReadDeepSafetyEvent: NSManagedObject {
     @NSManaged var id: String
@@ -417,10 +430,16 @@ enum ReadDeepModel {
             optionalString("moveID"), date("createdAt"),
         ])
 
+        let readerCases = entity("ReaderCase", ReadDeepReaderCase.self, attributes: [
+            string("id"), optionalString("turnID"), optionalString("sessionID"),
+            string("profile"), string("stage"), string("moveID"), string("signal"),
+            string("situation", default: ""), date("createdAt"),
+        ])
+
         let model = NSManagedObjectModel()
         model.entities = [
             books, shelfEntries, sessions, turns, cards, versions, reviews, notes,
-            analytics, safety, feedback,
+            analytics, safety, feedback, readerCases,
         ]
         return model
     }

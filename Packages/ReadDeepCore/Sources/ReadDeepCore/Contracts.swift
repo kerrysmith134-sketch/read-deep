@@ -409,6 +409,9 @@ public struct CoachContext: Sendable, Equatable {
     public var recentTurns: [TurnSnapshot]
     public var authorizedCards: [CardSnapshot]
     public var coachNotes: [CoachNoteSnapshot]
+    /// The reader's own past cases, already ranked and capped. These are
+    /// preferences ("what worked for this reader"), never book facts.
+    public var readerCases: ReaderCaseSelection
 
     public init(
         goal: String? = nil,
@@ -416,7 +419,8 @@ public struct CoachContext: Sendable, Equatable {
         stage: ReadingStage = .retell,
         recentTurns: [TurnSnapshot] = [],
         authorizedCards: [CardSnapshot] = [],
-        coachNotes: [CoachNoteSnapshot] = []
+        coachNotes: [CoachNoteSnapshot] = [],
+        readerCases: ReaderCaseSelection = ReaderCaseSelection()
     ) {
         self.goal = goal
         self.profile = profile
@@ -424,6 +428,7 @@ public struct CoachContext: Sendable, Equatable {
         self.recentTurns = recentTurns
         self.authorizedCards = authorizedCards
         self.coachNotes = coachNotes
+        self.readerCases = readerCases
     }
 }
 

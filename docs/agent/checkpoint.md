@@ -319,3 +319,16 @@
 - 周复盘：小节大标题统一加刻度。
 - 文档：`docs/design-iteration-v0.6.md` + `docs/screens/v0.6/`（浅色/深色），CHANGELOG v0.6.0（build 7）。
 - 验证：**695 测试全绿**；build SUCCEEDED；浅色/深色逐张目检。
+
+
+## 2026-12-21 — v0.7 ReaderCase 本读者案例库（23 轮 TDD）
+
+- 新文件 `Learning/ReaderCase.swift`：ReaderCase / Builder / Selection / Retriever / Logging 协议 /
+  ReaderCaseLimit(200)。新实体 `ReaderCase`（12th），`ReadDeepStore` + `InMemoryReaderCaseLog` 实现。
+- `CoachContext.readerCases`（白名单 7 字段）→ ContextBuilder → PromptAssembler 写
+  「这个读者过去类似情境（是偏好，不是事实）」；每侧 prefix(2)。
+- App：`recordFeedback` → 事实反馈记录 + ReaderCase；`lastCoachMoveID`；`buildContext` 检索注入；
+  `clearAllData` 清 ReaderCase；新 QA 钩子 `-readerCaseProbe`（真实 sendTurn→反馈）。
+- 测试 **494 + 227 = 721**（ReaderCase 净增 26 条）；build/test-build 成功；旧库迁移不丢数据；
+  probe 实测落库 1 条 `practical|transfer|prac_action|helped`；clearAll 后归零。
+- 台账：`docs/agent/tdd-v0.7-reader-case.md`（23 red→green + 3 验证测试）。

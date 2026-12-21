@@ -11,7 +11,7 @@ import Foundation
 
 /// Core Data backed store. Uses a programmatic `NSManagedObjectModel`
 /// (ReadDeepModel) so the model can be unit-tested without Xcode resources.
-public actor ReadDeepStore: ShelfRepository, SessionRepository, CardRepository, CoachNoteRepository, EventLogging, SafetyEventLogging, FeedbackLogging {
+public actor ReadDeepStore: ShelfRepository, SessionRepository, CardRepository, CoachNoteRepository, EventLogging, SafetyEventLogging, FeedbackLogging, ReaderCaseLogging {
     public enum Mode: Sendable {
         case inMemory
         case onDisk(url: URL)
@@ -904,6 +904,90 @@ public actor ReadDeepStore: ShelfRepository, SessionRepository, CardRepository, 
         }) ?? 0
     }
 
+    // MARK: ReaderCaseLogging
+
+    public func logReaderCase(_ readerCase: ReaderCase) async {
+        try? withContext { context -> Void in
+            let entity = try insert(ReadDeepReaderCase.self, entity: "ReaderCase", context: context)
+            entity.id = readerCase.id.uuidString
+            entity.turnID = readerCase.turnID?.uuidString
+            entity.sessionID = readerCase.sessionID?.uuidString
+            entity.profile = readerCase.profile.rawValue
+            entity.stage = readerCase.stage.rawValue
+            entity.moveID = readerCase.moveID
+            entity.signal = readerCase.signal.rawValue
+            entity.situation = readerCase.situation
+            entity.createdAt = readerCase.createdAt
+            try save(context)
+            let all: [ReadDeepReaderCase] = try fetch(
+                ReadDeepReaderCase.self,
+                entity: "ReaderCase",
+                context: context,
+                sort: [NSSortDescriptor(key: "createdAt", ascending: true)]
+            )
+            if all.count > ReaderCaseLimit.maxStored {
+                for event in all.prefix(all.count - ReaderCaseLimit.maxStored) { context.delete(event) }
+                try save(context)
+            }
+        }
+    }
+
+    public func readerCases() async -> [ReaderCase] {
+        (try? withContext { context -> [ReaderCase] in
+            let events: [ReadDeepReaderCase] = try fetch(
+                ReadDeepReaderCase.self,
+                entity: "ReaderCase",
+                context: context,
+                sort: [NSSortDescriptor(key: "createdAt", ascending: false)]
+            )
+            return events.compactMap { event in
+                guard
+                    let id = UUID(uuidString: event.id),
+                    let profile = GenreProfile(rawValue: event.profile),
+                    let stage = ReadingStage(rawValue: event.stage),
+                    let signal = FeedbackSignal(rawValue: event.signal)
+                else { return nil }
+                return ReaderCase(
+                    id: id,
+                    turnID: event.turnID.flatMap(UUID.init(uuidString:)),
+                    sessionID: event.sessionID.flatMap(UUID.init(uuidString:)),
+                    profile: profile,
+                    stage: stage,
+                    moveID: event.moveID,
+                    signal: signal,
+                    situation: event.situation,
+                    createdAt: event.createdAt
+                )
+            }
+        }) ?? []
+    }
+
+    public func deleteReaderCase(id: UUID) async {
+        try? withContext { context -> Void in
+            let matches: [ReadDeepReaderCase] = try fetch(
+                ReadDeepReaderCase.self,
+                entity: "ReaderCase",
+                context: context,
+                predicate: NSPredicate(format: "id == %@", id.uuidString)
+            )
+            for event in matches { context.delete(event) }
+            try save(context)
+        }
+    }
+
+    public func eraseAllReaderCases() async -> Int {
+        (try? withContext { context -> Int in
+            let events: [ReadDeepReaderCase] = try fetch(
+                ReadDeepReaderCase.self,
+                entity: "ReaderCase",
+                context: context
+            )
+            for event in events { context.delete(event) }
+            try save(context)
+            return events.count
+        }) ?? 0
+    }
+
     // MARK: SafetyEventLogging
 
     public func logSafety(_ record: SafetyEventRecord) async {
@@ -1466,6 +1550,34 @@ public actor InMemoryAnalytics: EventLogging {
     }
 
     public func eraseAll() async -> Int {
+        let count = records.count
+        records.removeAll()
+        return count
+    }
+}
+
+public actor InMemoryReaderCaseLog: ReaderCaseLogging {
+    private var records: [ReaderCase] = []
+
+    public init() {}
+
+    public func logReaderCase(_ readerCase: ReaderCase) async {
+        records.append(readerCase)
+        if records.count > ReaderCaseLimit.maxStored {
+            records.sort { $0.createdAt > $1.createdAt }
+            records.removeLast(records.count - ReaderCaseLimit.maxStored)
+        }
+    }
+
+    public func readerCases() async -> [ReaderCase] {
+        records.sorted { $0.createdAt > $1.createdAt }
+    }
+
+    public func deleteReaderCase(id: UUID) async {
+        records.removeAll { $0.id == id }
+    }
+
+    public func eraseAllReaderCases() async -> Int {
         let count = records.count
         records.removeAll()
         return count

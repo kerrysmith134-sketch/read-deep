@@ -228,6 +228,11 @@ final class AppContainer {
     private(set) var safetyLog: any SafetyEventLogging = InMemorySafetyLog()
     private(set) var feedbackLog: any FeedbackLogging = InMemoryFeedbackLog()
     private(set) var feedbackRecords: [FeedbackRecord] = []
+    private(set) var readerCaseLog: any ReaderCaseLogging = InMemoryReaderCaseLog()
+    private(set) var readerCases: [ReaderCase] = []
+    /// The move the coach just used; ties feedback to the reader's own case
+    /// library and seeds the retriever for the next turn.
+    private(set) var lastCoachMoveID: String?
     private(set) var reviewsByCard: [UUID: [CardReviewRecord]] = [:]
     private(set) var safetySignal: SafetyCategory?
     /// Display-only card metadata (book/chapter/sources/review). Core has no
@@ -442,6 +447,13 @@ final class AppContainer {
         isBooting = false
         Task { await self.refreshSyncStatus() }
         await prepareScreenshot()
+        // QA hook for the reader-case loop: drive one real turn, rate it, then
+        // read ZREADERCASE to confirm the app wiring (no network in demo).
+        if ProcessInfo.processInfo.arguments.contains("-readerCaseProbe"), activeSession != nil {
+            await sendTurn("我想试着用自己的话说说差序格局。")
+            recordFeedback(.helped)
+            try? await Task.sleep(for: .milliseconds(900))
+        }
     }
 
     /// Opens the runtime store (SPEC v0.3 §4.1): SQLite on disk, then in-memory
@@ -460,6 +472,7 @@ final class AppContainer {
         analytics = handle.analytics
         safetyLog = handle.safety
         feedbackLog = handle.feedback
+        readerCaseLog = handle.readerCases
         storeBackend = handle.backend
         supportDirectory = handle.supportDirectory
         databaseURL = handle.databaseURL
@@ -719,6 +732,7 @@ final class AppContainer {
         resetSessionMemorySelection()
         sessionTurns = turns
         sessionStage = turns.last(where: { $0.stage != nil })?.stage ?? .challenge
+        lastCoachMoveID = nil
     }
 
     // MARK: Refresh
@@ -737,6 +751,7 @@ final class AppContainer {
         sessionHistory = (try? await sessions.allSessions()) ?? []
         notes = (try? await coachNotes.notes()) ?? []
         feedbackRecords = await feedbackLog.feedbackEvents()
+        readerCases = await readerCaseLog.readerCases()
         await hydrateReviewStances()
         await writeExportFile()
     }
@@ -1149,6 +1164,7 @@ final class AppContainer {
         resetSessionMemorySelection()
         sessionTurns = [opening]
         sessionStage = .retell
+        lastCoachMoveID = nil
         streamingText = ""
         isThinking = false
         lastFeedback = nil
@@ -1288,6 +1304,7 @@ final class AppContainer {
         // replying; never resurrect a closed transcript.
         guard activeSession?.id == active.id else { return }
         let output = result.output
+        lastCoachMoveID = output.moveID
         let nextStage = stageMachine.resolve(current: sessionStage, proposed: output.stage)
         let turn = TurnSnapshot(
             role: .assistant,
@@ -1309,13 +1326,20 @@ final class AppContainer {
     }
 
     private func buildContext(active: ActiveSession, turns: [TurnSnapshot]) -> CoachContext {
-        contextBuilder.build(
+        let readerSelection = ReaderCaseRetriever().retrieve(
+            for: active.profile.genre,
+            stage: sessionStage,
+            moveID: lastCoachMoveID ?? "",
+            from: readerCases
+        )
+        return contextBuilder.build(
             goal: active.goal.isEmpty ? nil : active.goal,
             profile: active.profile,
             stage: sessionStage,
             turns: turns,
             cards: sessionMemoryCards,
-            notes: preferencesEnabled ? notes : []
+            notes: preferencesEnabled ? notes : [],
+            readerCases: readerSelection
         )
     }
 
@@ -1369,10 +1393,25 @@ final class AppContainer {
             turnID: sessionTurns.last(where: { $0.role == .assistant })?.id,
             signal: signal,
             model: modelName,
-            coachVersion: "coach-v1"
+            coachVersion: "coach-v1",
+            moveID: lastCoachMoveID
         )
+        let profile = activeSession?.profile.genre
+        let stage = sessionStage
+        let move = lastCoachMoveID ?? ""
+        let text = sessionTurns.last(where: { $0.role == .user })?.content ?? ""
         Task {
             await feedbackLog.logFeedback(record)
+            if let profile,
+               let readerCase = ReaderCaseBuilder().make(
+                   feedback: record,
+                   profile: profile,
+                   stage: stage,
+                   moveID: move,
+                   userText: text
+               ) {
+                await readerCaseLog.logReaderCase(readerCase)
+            }
             await refreshAll()
         }
         switch feedback {
@@ -1672,6 +1711,7 @@ final class AppContainer {
                 try? await coachNotes.remove(id: note.id)
             }
             _ = await feedbackLog.eraseAllFeedback()
+            _ = await readerCaseLog.eraseAllReaderCases()
             _ = await safetyLog.eraseAllSafety()
             _ = await analytics.eraseAll()
         }

@@ -67,6 +67,7 @@ struct StoreHandle: Sendable {
     var analytics: any EventLogging
     var safety: any SafetyEventLogging
     var feedback: any FeedbackLogging
+    var readerCases: any ReaderCaseLogging
     var backend: StoreBackend
     /// A one-off explanation for this launch (e.g. CloudKit fell back).
     var notice: String? = nil
@@ -90,6 +91,7 @@ struct DemoBackend: Sendable {
     let analytics = InMemoryAnalytics()
     let safety = InMemorySafetyLog()
     let feedback = InMemoryFeedbackLog()
+    let readerCases = InMemoryReaderCaseLog()
 }
 
 enum AppStoreLoader {
@@ -150,6 +152,7 @@ enum AppStoreLoader {
                         analytics: store,
                         safety: store,
                         feedback: store,
+                        readerCases: store,
                         backend: .cloudKit(containerIdentifier: identifier),
                         supportDirectory: directory,
                         databaseURL: url,
@@ -171,6 +174,7 @@ enum AppStoreLoader {
                 analytics: store,
                 safety: store,
                 feedback: store,
+                readerCases: store,
                 backend: .persistent,
                 notice: cloudKitNotice,
                 supportDirectory: directory,
@@ -189,6 +193,7 @@ enum AppStoreLoader {
                     analytics: store,
                     safety: store,
                     feedback: store,
+                    readerCases: store,
                     backend: .ephemeral(reason: onDiskError),
                     supportDirectory: nil,
                     databaseURL: nil,
@@ -204,6 +209,7 @@ enum AppStoreLoader {
                     analytics: demo.analytics,
                     safety: demo.safety,
                     feedback: demo.feedback,
+                    readerCases: demo.readerCases,
                     backend: .demo(reason: "onDisk: \(onDiskError); inMemory: \(String(describing: error))"),
                     supportDirectory: nil,
                     databaseURL: nil,
