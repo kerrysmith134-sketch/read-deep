@@ -156,3 +156,18 @@ public enum ReaderCaseLimit {
     /// most recent cases; the rest age out silently.
     public static let maxStored = 200
 }
+
+/// Anti-echo guardrail (feedback-learning-loop §5): every fifth reader turn
+/// deliberately runs without the library, so the coach never narrows to "what
+/// worked before" only.
+public enum ReaderCaseInjectionPolicy {
+    public static let explorationEvery = 5
+
+    public static func shouldExplore(userTurnCount: Int) -> Bool {
+        userTurnCount > 0 && userTurnCount % explorationEvery == 0
+    }
+
+    public static func selection(_ selection: ReaderCaseSelection, userTurnCount: Int) -> ReaderCaseSelection {
+        shouldExplore(userTurnCount: userTurnCount) ? ReaderCaseSelection() : selection
+    }
+}

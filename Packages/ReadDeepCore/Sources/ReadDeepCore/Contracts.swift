@@ -412,6 +412,8 @@ public struct CoachContext: Sendable, Equatable {
     /// The reader's own past cases, already ranked and capped. These are
     /// preferences ("what worked for this reader"), never book facts.
     public var readerCases: ReaderCaseSelection
+    /// L1 repair: set for the single turn after a "没接住 / 太像讲课" reaction.
+    public var repair: RepairRequest?
 
     public init(
         goal: String? = nil,
@@ -420,7 +422,8 @@ public struct CoachContext: Sendable, Equatable {
         recentTurns: [TurnSnapshot] = [],
         authorizedCards: [CardSnapshot] = [],
         coachNotes: [CoachNoteSnapshot] = [],
-        readerCases: ReaderCaseSelection = ReaderCaseSelection()
+        readerCases: ReaderCaseSelection = ReaderCaseSelection(),
+        repair: RepairRequest? = nil
     ) {
         self.goal = goal
         self.profile = profile
@@ -429,6 +432,7 @@ public struct CoachContext: Sendable, Equatable {
         self.authorizedCards = authorizedCards
         self.coachNotes = coachNotes
         self.readerCases = readerCases
+        self.repair = repair
     }
 }
 

@@ -285,3 +285,11 @@ enum RDDate {
         return "\(days) 天前"
     }
 }
+
+/// Closing comparison feedback context: the assistant lines the reader can
+/// pick from (at most five), tied to the session that just ended.
+struct SessionComparisonContext: Identifiable, Equatable {
+    var sessionID: UUID
+    var turns: [TurnSnapshot]
+    var id: UUID { sessionID }
+}

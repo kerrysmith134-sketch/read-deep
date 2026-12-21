@@ -3,6 +3,18 @@
 All notable changes to ReadDeep. The product design is frozen at PRD v0.5.3;
 this file records the engineering slices built on top of it.
 
+## v0.9.0 — 2026-12-21 · 控制权 + L1 修复 + 对比反馈 + 防回声
+
+- **本读者案例管理**：设置 →「本读者案例」列表（signal/情境/日期/stage/move），逐条删除，
+  全局开关「用过去的反馈帮助陪读」（AppSettings `readdeep.readerCases.enabled`）；关掉后不检索、不提议。
+- **L1 即时修复**：`RepairPolicy` → `ContextBuilder`/Prompt「上一轮反馈：没接住…换一个不同的招式；
+  不要重复 <move>」+ 候选过滤（仅一次）；`CoachContext.repair`（白名单 7→8）。
+- **会话结束对比式反馈**：`SessionComparison.candidates`（assistant 非空、最后 5 句、≥2 句才弹）；
+  `SessionComparisonView` 选「真帮到你了」「最像废话」；提交记 2 条 FeedbackRecord
+  （reasonTags `session_comparison`），然后照旧到卡片草稿；跳过直达草稿。
+- **防回声**：`ReaderCaseInjectionPolicy` 每第 5 个用户轮不注入 readerCases。
+- 测试 **518 + 227 = 745 全绿**（+14）；截图 `docs/screens/v0.9/`；台账 `docs/agent/iteration-v0.9.md`。
+
 ## v0.8.0 — 2026-12-21 · L2 偏好提议（6 轮 TDD）
 
 - **PreferenceProposalEngine**：最近 3 条 ReaderCase 信号一致 + 14 天 lookback + 偏好未满 5 条

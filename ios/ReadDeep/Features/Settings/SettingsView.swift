@@ -79,6 +79,8 @@ struct SettingsView: View {
                         RDDivider(inset: 58)
                         feedbackRow
                         RDDivider(inset: 58)
+                        readerCasesRow
+                        RDDivider(inset: 58)
                         NavigationLink {
                             PrivacyView()
                         } label: {
@@ -746,6 +748,23 @@ struct SettingsView: View {
         }
         .buttonStyle(RDPressStyle(scale: 0.997))
         .accessibilityIdentifier("settings.feedback")
+    }
+
+    private var readerCasesRow: some View {
+        NavigationLink {
+            ReaderCaseListView()
+        } label: {
+            settingsRow(
+                icon: .spark,
+                title: "本读者案例",
+                detail: "\(app.readerCases.count) 条 · \(app.readerCasesEnabled ? "已开启" : "已关闭")"
+            ) {
+                RDIcon(name: .chevronRight, size: 13, lineWidth: 1.7)
+                    .foregroundStyle(RDColor.faint)
+            }
+        }
+        .buttonStyle(RDPressStyle(scale: 0.997))
+        .accessibilityIdentifier("settings.readerCases")
     }
 
     private var diagnosticsRow: some View {

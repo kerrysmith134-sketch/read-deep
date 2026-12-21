@@ -11,6 +11,8 @@ struct RootView: View {
                 OnboardingView()
             } else if let session = app.activeSession {
                 SessionView(session: session)
+            } else if let comparison = app.pendingComparison {
+                SessionComparisonView(context: comparison)
             } else if let draft = app.presentedDraft {
                 CardDraftView(bundle: draft)
             } else {
@@ -63,7 +65,7 @@ struct RootView: View {
 
     private var showsTabBar: Bool {
         if showOnboarding { return false }
-        if app.activeSession != nil || app.presentedDraft != nil { return false }
+        if app.activeSession != nil || app.presentedDraft != nil || app.pendingComparison != nil { return false }
         switch app.tab {
         case .read: return app.readPath.isEmpty
         case .archive: return app.archivePath.isEmpty
@@ -89,8 +91,11 @@ struct RootView: View {
                         }
                 }
             case .settings:
-                NavigationStack {
+                NavigationStack(path: Binding(get: { app.settingsPath }, set: { app.settingsPath = $0 })) {
                     withTabBar(SettingsView().defaultScrollAnchor(qaBottom ? .bottom : nil))
+                        .navigationDestination(for: AppRoute.self) { route in
+                            destination(route)
+                        }
                 }
             }
         }
@@ -107,6 +112,8 @@ struct RootView: View {
             WeeklyReviewView(document: app.weeklyReviewDocument())
         case .trash:
             TrashView()
+        case .readerCases:
+            ReaderCaseListView()
         }
     }
 }

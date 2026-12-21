@@ -346,3 +346,19 @@
 - 证据：提议卡截图；dismiss（notes 3 不变、prefs 写入、重启不出现）；accept（notes 3→4、enabled、
   「本次发送」偏好 2→3）；clearAll 全 0；重装基线 4 本 / 3 偏好。
 - 台账：`docs/agent/tdd-v0.8-preference-proposal.md`；截图 `docs/screens/v0.8/`。
+
+
+## 2026-12-21 — v0.9 控制权 + L1 + 对比反馈 + 防回声
+
+- ReaderCase 管理：设置「本读者案例」列表 + 44pt 删除 + 全局开关（`readdeep.readerCases.enabled`）；
+  `-screen readerCases`；设置 NavigationStack path；关掉时 buildContext 不检索、不提议。
+- L1：`RepairPolicy`（missed/lecture → RepairRequest；候选排除上一招，空则回退）；
+  Prompt 写「上一轮反馈…先简短承认…换一个不同的招式；不要重复 X」；`CoachContext.repair`
+  （白名单 8 字段）；`pendingRepair` 只生效一轮；新会话清空。
+- 对比反馈：`SessionComparison.candidates`（assistant 非空、末 5 句、≥2 才弹）；`endSession` 设
+  `pendingComparison`；`SessionComparisonView` 两个可选问题 → `submitSessionComparison`
+  写 2 条 FeedbackRecord（session_comparison）→ 草稿；`-screen comparison` / `-comparisonProbe`
+  （feedback 0→2 实测）。
+- 防回声：`ReaderCaseInjectionPolicy` 第 5 个用户轮不注入 readerCases。
+- 测试 **518 + 227 = 745 全绿**（+14）；build SUCCEEDED；截图 `docs/screens/v0.9/`；
+  台账 `docs/agent/iteration-v0.9.md`。

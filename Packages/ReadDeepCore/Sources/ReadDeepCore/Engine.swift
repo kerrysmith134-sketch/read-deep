@@ -171,7 +171,8 @@ public struct ContextBuilder: Sendable {
         turns: [TurnSnapshot],
         cards: [CardSnapshot],
         notes: [CoachNoteSnapshot],
-        readerCases: ReaderCaseSelection = ReaderCaseSelection()
+        readerCases: ReaderCaseSelection = ReaderCaseSelection(),
+        repair: RepairRequest? = nil
     ) -> CoachContext {
         let trimmedGoal: String? = {
             guard let goal else { return nil }
@@ -196,7 +197,8 @@ public struct ContextBuilder: Sendable {
             recentTurns: recentTurns,
             authorizedCards: authorizedCards,
             coachNotes: coachNotes,
-            readerCases: readerCases
+            readerCases: readerCases,
+            repair: repair
         )
     }
 }
@@ -279,6 +281,12 @@ public struct PromptAssembler: Sendable {
                 let label = item.signal == .lecture ? "太像讲课" : "没接住"
                 lines.append("- 当他说「\(item.situation)」时，你用了 \(item.moveID)；他说：\(label)。")
             }
+        }
+        if let repair = context.repair {
+            let label = repair.signal == .lecture ? "太像讲课" : "没接住"
+            lines.append("上一轮反馈：\(label)（你刚用了 \(repair.previousMoveID)）。")
+            let admission = repair.signal == .lecture ? "刚才太像讲课，换一个。" : "刚才那句没接住，换一个。"
+            lines.append("先简短承认「\(admission)」，然后换一个不同的招式；不要重复 \(repair.previousMoveID)。")
         }
         lines.append("")
 

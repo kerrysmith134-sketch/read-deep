@@ -10,6 +10,7 @@ enum AppRoute: Hashable {
     case card(UUID)
     case weekly
     case trash
+    case readerCases
 }
 
 enum ScreenshotScreen: String {
@@ -37,6 +38,8 @@ enum ScreenshotScreen: String {
     case memory
     case trash
     case chapters
+    case readerCases
+    case comparison
 }
 
 enum ScreenshotMode {
@@ -98,6 +101,7 @@ struct AppSettings {
     static let preferencesEnabledKey = "readdeep.preferences.enabled"
     static let memoryDisabledCardIDsKey = "readdeep.memory.disabledCards"
     static let dismissedPreferenceIDsKey = "readdeep.preference.dismissed"
+    static let readerCasesEnabledKey = "readdeep.readerCases.enabled"
     /// Set by "delete all data": the demo seed must never come back after the
     /// reader explicitly cleared it.
     static let demoDataClearedKey = "readdeep.demo.cleared"
@@ -162,6 +166,15 @@ struct AppSettings {
 
     func setDismissedPreferenceIDs(_ ids: Set<String>) {
         defaults.set(ids.sorted(), forKey: Self.dismissedPreferenceIDsKey)
+    }
+
+    /// Whether the reader lets their own past cases steer the coach. Default on.
+    var readerCasesEnabled: Bool? {
+        defaults.object(forKey: Self.readerCasesEnabledKey) as? Bool
+    }
+
+    func setReaderCasesEnabled(_ enabled: Bool) {
+        defaults.set(enabled, forKey: Self.readerCasesEnabledKey)
     }
 
     var demoDataCleared: Bool {
@@ -243,9 +256,14 @@ final class AppContainer {
     private(set) var readerCases: [ReaderCase] = []
     private(set) var dismissedPreferenceIDs: Set<String> = []
     private(set) var preferenceProposal: PreferenceProposal?
+    private(set) var readerCasesEnabled: Bool = true
     /// The move the coach just used; ties feedback to the reader's own case
     /// library and seeds the retriever for the next turn.
     private(set) var lastCoachMoveID: String?
+    /// L1 repair directive for the next turn only (set by a negative reaction).
+    private(set) var pendingRepair: RepairRequest?
+    /// Closing comparison feedback shown right after a session ends.
+    private(set) var pendingComparison: SessionComparisonContext?
     private(set) var reviewsByCard: [UUID: [CardReviewRecord]] = [:]
     private(set) var safetySignal: SafetyCategory?
     /// Display-only card metadata (book/chapter/sources/review). Core has no
@@ -265,6 +283,7 @@ final class AppContainer {
     var tab: AppTab = .read
     var readPath: [AppRoute] = []
     var archivePath: [AppRoute] = []
+    var settingsPath: [AppRoute] = []
     var toast: ToastMessage?
     var didOnboard = false {
         didSet { persistSettings() }
@@ -356,6 +375,7 @@ final class AppContainer {
         preferencesEnabled = settings.preferencesEnabled ?? true
         memoryDisabledCardIDs = settings.memoryDisabledCardIDs
         dismissedPreferenceIDs = settings.dismissedPreferenceIDs
+        readerCasesEnabled = settings.readerCasesEnabled ?? true
         isRestoringPersistedState = false
 
         // QA hook (same family as `-screen`, `-empty`, `-keychainProbe`): force
@@ -486,6 +506,14 @@ final class AppContainer {
             await sendTurn("我想试着用自己的话说说差序格局。")
             recordFeedback(.helped)
             try? await Task.sleep(for: .milliseconds(900))
+        }
+        if ProcessInfo.processInfo.arguments.contains("-comparisonProbe"),
+           let comparison = pendingComparison {
+            await submitSessionComparison(
+                bestID: comparison.turns.first?.id,
+                worstID: comparison.turns.last?.id
+            )
+            try? await Task.sleep(for: .milliseconds(500))
         }
     }
 
@@ -694,6 +722,16 @@ final class AppContainer {
         case .weekly:
             tab = .archive
             archivePath = [.weekly]
+        case .readerCases:
+            tab = .settings
+            settingsPath = [.readerCases]
+            await refreshAll()
+        case .comparison:
+            tab = .read
+            pendingComparison = SessionComparisonContext(
+                sessionID: UUID(),
+                turns: SessionComparison.candidates(from: DemoSeed.sessionTurns())
+            )
         case .trash:
             tab = .archive
             if deletedCards.isEmpty, let card = confirmedCards.first {
@@ -766,6 +804,7 @@ final class AppContainer {
         sessionTurns = turns
         sessionStage = turns.last(where: { $0.stage != nil })?.stage ?? .challenge
         lastCoachMoveID = nil
+        pendingRepair = nil
     }
 
     // MARK: Refresh
@@ -785,11 +824,13 @@ final class AppContainer {
         notes = (try? await coachNotes.notes()) ?? []
         feedbackRecords = await feedbackLog.feedbackEvents()
         readerCases = await readerCaseLog.readerCases()
-        preferenceProposal = PreferenceProposalEngine().propose(
-            cases: readerCases,
-            existingNotes: notes,
-            dismissedIDs: dismissedPreferenceIDs
-        )
+        preferenceProposal = readerCasesEnabled
+            ? PreferenceProposalEngine().propose(
+                cases: readerCases,
+                existingNotes: notes,
+                dismissedIDs: dismissedPreferenceIDs
+            )
+            : nil
         await hydrateReviewStances()
         await writeExportFile()
     }
@@ -1203,6 +1244,7 @@ final class AppContainer {
         sessionTurns = [opening]
         sessionStage = .retell
         lastCoachMoveID = nil
+        pendingRepair = nil
         streamingText = ""
         isThinking = false
         lastFeedback = nil
@@ -1242,17 +1284,20 @@ final class AppContainer {
         isThinking = true
         streamingText = ""
 
-        var context = buildContext(active: active, turns: sessionTurns)
+        let repair = pendingRepair
+        pendingRepair = nil
+        var context = buildContext(active: active, turns: sessionTurns, repair: repair)
         let plan = candidatePlan(for: context.profile, from: context.stage)
         // The plan may fall back to a profile without `mode` (see `candidatePlan`);
         // the prompt and the candidates must describe the same profile.
         context.profile = plan.profile
+        let moves = RepairPolicy.candidates(plan.moves, repair: repair)
 
         do {
-            guard !plan.moves.isEmpty else {
+            guard !moves.isEmpty else {
                 throw CoreError.invalidContext("no candidates for \(plan.profile.genre.rawValue)")
             }
-            let result = try await coach.respond(context: context, candidates: plan.moves)
+            let result = try await coach.respond(context: context, candidates: moves)
             await reveal(result)
             await completeCoachTurn(result, active: active)
             await analytics.log(.turnSent, props: ["model": modelName, "outcome": "ok"])
@@ -1363,13 +1408,23 @@ final class AppContainer {
         }
     }
 
-    private func buildContext(active: ActiveSession, turns: [TurnSnapshot]) -> CoachContext {
-        let readerSelection = ReaderCaseRetriever().retrieve(
-            for: active.profile.genre,
-            stage: sessionStage,
-            moveID: lastCoachMoveID ?? "",
-            from: readerCases
-        )
+    private func buildContext(
+        active: ActiveSession,
+        turns: [TurnSnapshot],
+        repair: RepairRequest? = nil
+    ) -> CoachContext {
+        let readerSelection: ReaderCaseSelection
+        let userTurnCount = turns.filter { $0.role == .user }.count
+        if readerCasesEnabled && !ReaderCaseInjectionPolicy.shouldExplore(userTurnCount: userTurnCount) {
+            readerSelection = ReaderCaseRetriever().retrieve(
+                for: active.profile.genre,
+                stage: sessionStage,
+                moveID: lastCoachMoveID ?? "",
+                from: readerCases
+            )
+        } else {
+            readerSelection = ReaderCaseSelection()
+        }
         return contextBuilder.build(
             goal: active.goal.isEmpty ? nil : active.goal,
             profile: active.profile,
@@ -1377,7 +1432,8 @@ final class AppContainer {
             turns: turns,
             cards: sessionMemoryCards,
             notes: preferencesEnabled ? notes : [],
-            readerCases: readerSelection
+            readerCases: readerSelection,
+            repair: repair
         )
     }
 
@@ -1434,6 +1490,7 @@ final class AppContainer {
             coachVersion: "coach-v1",
             moveID: lastCoachMoveID
         )
+        pendingRepair = RepairPolicy.request(for: signal, previousMoveID: lastCoachMoveID)
         let profile = activeSession?.profile.genre
         let stage = sessionStage
         let move = lastCoachMoveID ?? ""
@@ -1462,6 +1519,20 @@ final class AppContainer {
         case .skip:
             showToast("跳过了这次反馈")
         }
+    }
+
+    // MARK: Reader cases (management)
+
+    func setReaderCasesEnabled(_ enabled: Bool) async {
+        readerCasesEnabled = enabled
+        settings.setReaderCasesEnabled(enabled)
+        await refreshAll()
+        showToast(enabled ? "会让过去的反馈帮助陪读" : "不再使用过去的反馈")
+    }
+
+    func deleteReaderCase(id: UUID) async {
+        await readerCaseLog.deleteReaderCase(id: id)
+        await refreshAll()
     }
 
     // MARK: Preference proposal (L2)
@@ -1527,11 +1598,16 @@ final class AppContainer {
         }
         let bundle = DemoDraftBuilder.make(book: active.book, goal: active.goal, turns: sessionTurns)
         let sourceTurnIDs = sessionTurns.filter { $0.role == .user }.map(\.id)
+        let comparisonTurns = SessionComparison.candidates(from: sessionTurns)
+        let endedSessionID = active.id
         try? await cards.saveDraft(bundle.card, sourceTurnIDs: sourceTurnIDs)
         cardMeta[bundle.card.id] = bundle.meta
         activeSession = nil
         sessionTurns = []
         presentedDraft = bundle
+        pendingComparison = SessionComparison.hasEnoughToCompare(comparisonTurns)
+            ? SessionComparisonContext(sessionID: endedSessionID, turns: comparisonTurns)
+            : nil
         await refreshAll()
     }
 
@@ -1549,6 +1625,39 @@ final class AppContainer {
         try? await sessions.deleteSession(id: sessionID)
         await refreshAll()
         showToast("这次陪读记录已删除")
+    }
+
+    // MARK: Closing comparison feedback
+
+    func submitSessionComparison(bestID: UUID?, worstID: UUID?) async {
+        guard let context = pendingComparison else { return }
+        if let bestID, context.turns.contains(where: { $0.id == bestID }) {
+            await feedbackLog.logFeedback(FeedbackRecord(
+                sessionID: context.sessionID,
+                turnID: bestID,
+                signal: .helped,
+                reasonTags: ["session_comparison"],
+                note: "会话结束：哪一句帮到了你",
+                coachVersion: "coach-v1"
+            ))
+        }
+        if let worstID, context.turns.contains(where: { $0.id == worstID }) {
+            await feedbackLog.logFeedback(FeedbackRecord(
+                sessionID: context.sessionID,
+                turnID: worstID,
+                signal: .missed,
+                reasonTags: ["session_comparison"],
+                note: "会话结束：哪一句最废",
+                coachVersion: "coach-v1"
+            ))
+        }
+        pendingComparison = nil
+        await refreshAll()
+        showToast("记下了这次的对比反馈")
+    }
+
+    func skipSessionComparison() {
+        pendingComparison = nil
     }
 
     func deleteFeedback(id: UUID) async {
@@ -1787,7 +1896,10 @@ final class AppContainer {
         settings.setMemoryDisabledCardIDs([])
         dismissedPreferenceIDs = []
         settings.setDismissedPreferenceIDs([])
+        readerCasesEnabled = true
+        settings.setReaderCasesEnabled(true)
         preferenceProposal = nil
+        pendingComparison = nil
         activeSession = nil
         presentedDraft = nil
         cardMeta = [:]
@@ -1796,6 +1908,7 @@ final class AppContainer {
         sessionTurns = []
         readPath = []
         archivePath = []
+        settingsPath = []
         await refreshAll()
         showToast("演示数据已清空")
     }
