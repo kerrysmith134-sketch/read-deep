@@ -3,6 +3,21 @@
 All notable changes to ReadDeep. The product design is frozen at PRD v0.5.3;
 this file records the engineering slices built on top of it.
 
+## v0.6.0 — 2026-12-21 · Visual iteration（纸与墨 v2）
+
+- **Section 刻度**：`RDSectionHeader` 与设置、周复盘的小节标题统一加 3pt 朱砂刻度，
+  把每一节变成印刷章节的起笔；刻度对 VoiceOver 隐藏。
+- **标签栏活跃胶囊**：当前 Tab 得到 `accentSoft` 胶囊底（`matchedGeometryEffect` 滑动），
+  仍然 44pt 命中、标签封顶 Dynamic Type。
+- **卡片描边**：`RDCard` 与周复盘统计/卡片/问题块增加 0.8pt 纸色 hairline，
+  和白底形成清晰边界而不堆叠阴影。
+- **主按钮**：墨底按钮增加 8% 内描边与柔投影，按下仍是原来的 0.982 缩放。
+- **书架**：问候语降为衬线 aside，页面主标题只留「今天读到哪儿了？」；顶部日期加朱砂短线。
+- **周复盘**：大号衬线小节标题加刻度，保持与档案/书架同一视觉语言。
+- 版本：0.6.0（build 7）。
+- 验证：Core `swift test` 全绿；`xcodebuild build` 成功；浅色/深色/默认字号截图复核
+  （`docs/screens/v0.6/`）。
+
 ## Unreleased (v0.5.0)
 
 ### Added

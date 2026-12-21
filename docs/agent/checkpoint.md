@@ -309,3 +309,13 @@
   旧「直接离开」用例通过；build 成功；截图 `build/screens/v06-chapters.png`、`v06-book-detail.png`。
   新路由：`-screen chapters`。
 - **仍开**：仅真实外部链路（真实供应商 Key、CloudKit 双机、真机语音）；无账号/真机无法闭环。
+
+
+## 2026-12-21 — v0.6 视觉迭代（纸与墨 v2）
+
+- 设计系统：`RDSectionHeader` 与设置/周复盘小节加朱砂刻度；`RDTabBar` 活跃胶囊
+  (`matchedGeometryEffect`)；`RDCard`、周复盘块加 0.8pt hairline；`RDButton` 主按钮内描边 + 柔投影。
+- 书架：问候语降为 serif aside，display 只留「今天读到哪儿了？」，日期前短朱砂线。
+- 周复盘：小节大标题统一加刻度。
+- 文档：`docs/design-iteration-v0.6.md` + `docs/screens/v0.6/`（浅色/深色），CHANGELOG v0.6.0（build 7）。
+- 验证：**695 测试全绿**；build SUCCEEDED；浅色/深色逐张目检。

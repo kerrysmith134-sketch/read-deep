@@ -52,8 +52,17 @@ struct RDButton: View {
                 if kind == .secondary {
                     RoundedRectangle(cornerRadius: 18, style: .continuous)
                         .strokeBorder(RDColor.line, lineWidth: 1)
+                } else {
+                    RoundedRectangle(cornerRadius: 18, style: .continuous)
+                        .strokeBorder(RDColor.inkButtonLabel.opacity(0.08), lineWidth: 0.8)
                 }
             }
+            .shadow(
+                color: .black.opacity(kind == .primary ? 0.12 : 0),
+                radius: 12,
+                x: 0,
+                y: 6
+            )
         }
         .buttonStyle(RDPressStyle())
         .disabled(!isEnabled)
@@ -256,6 +265,10 @@ struct RDCard<Content: View>: View {
                 RoundedRectangle(cornerRadius: radius, style: .continuous)
                     .fill(RDColor.surface)
             }
+            .overlay {
+                RoundedRectangle(cornerRadius: radius, style: .continuous)
+                    .strokeBorder(RDColor.line.opacity(0.72), lineWidth: 0.8)
+            }
             .rdShadow()
     }
 }
@@ -283,14 +296,14 @@ struct RDSectionHeader: View {
         Group {
             if typeSize.isAccessibilitySize {
                 VStack(alignment: .leading, spacing: 4) {
-                    RDText.Kicker(text: title)
+                    titleRow
                     if let detail {
                         detailText(detail)
                     }
                 }
             } else {
-                HStack(alignment: .firstTextBaseline) {
-                    RDText.Kicker(text: title)
+                HStack(alignment: .center) {
+                    titleRow
                     Spacer(minLength: 12)
                     if let detail {
                         detailText(detail)
@@ -300,6 +313,18 @@ struct RDSectionHeader: View {
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.bottom, 10)
+    }
+
+    /// A short vermilion tick turns every section into a printed chapter
+    /// heading; it echoes the「透」seal without adding colour noise.
+    private var titleRow: some View {
+        HStack(spacing: 8) {
+            RoundedRectangle(cornerRadius: 1.5, style: .continuous)
+                .fill(RDColor.accent)
+                .frame(width: 3, height: 11)
+                .accessibilityHidden(true)
+            RDText.Kicker(text: title)
+        }
     }
 
     private func detailText(_ text: String) -> some View {
@@ -584,16 +609,17 @@ struct RDEmptyState: View {
 
 struct RDTabBar: View {
     @Binding var selection: AppTab
+    @Namespace private var activePill
 
     var body: some View {
-        HStack(spacing: 0) {
+        HStack(spacing: 6) {
             item(.read, label: "读", icon: .book)
             item(.archive, label: "档案", icon: .archive)
             item(.settings, label: "我的", icon: .person)
         }
-        .padding(.horizontal, 34)
-        .padding(.top, 9)
-        .padding(.bottom, 3)
+        .padding(.horizontal, 18)
+        .padding(.top, 7)
+        .padding(.bottom, 5)
         .background {
             RDColor.paper
                 .overlay(alignment: .top) {
@@ -610,7 +636,7 @@ struct RDTabBar: View {
         return Button {
             guard selection != tab else { return }
             RDHaptic.select()
-            withAnimation(RDMotion.fade) { selection = tab }
+            withAnimation(RDMotion.calm) { selection = tab }
         } label: {
             VStack(spacing: 4) {
                 RDIcon(name: icon, size: 22, lineWidth: active ? 1.75 : 1.55)
@@ -626,6 +652,13 @@ struct RDTabBar: View {
             .foregroundStyle(active ? RDColor.accent : RDColor.muted)
             .frame(maxWidth: .infinity)
             .frame(minHeight: 44)
+            .background {
+                if active {
+                    Capsule(style: .continuous)
+                        .fill(RDColor.accentSoft)
+                        .matchedGeometryEffect(id: "tab.active", in: activePill)
+                }
+            }
             .contentShape(Rectangle())
         }
         .buttonStyle(RDPressStyle(scale: 0.96))

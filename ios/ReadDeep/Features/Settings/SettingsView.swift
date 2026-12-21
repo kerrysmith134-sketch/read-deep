@@ -228,8 +228,7 @@ struct SettingsView: View {
 
     private func section<Content: View>(_ title: String, @ViewBuilder content: () -> Content) -> some View {
         VStack(alignment: .leading, spacing: 0) {
-            RDText.Kicker(text: title)
-                .padding(.bottom, 10)
+            RDSectionHeader(title: title)
             content()
         }
         .padding(.bottom, 28)

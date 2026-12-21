@@ -111,20 +111,34 @@ struct ShelfView: View {
 
     private var greeting: some View {
         VStack(alignment: .leading, spacing: 0) {
-            Text(RDDate.kicker())
-                .font(RDFont.uiTiny)
-                .tracking(1.6)
-                .foregroundStyle(RDColor.faint)
-                .padding(.bottom, 12)
+            HStack(spacing: 8) {
+                Capsule(style: .continuous)
+                    .fill(RDColor.accent)
+                    .frame(width: 14, height: 2.5)
+                    .accessibilityHidden(true)
+                Text(RDDate.kicker())
+                    .font(RDFont.uiTiny)
+                    .tracking(1.6)
+                    .foregroundStyle(RDColor.faint)
+            }
+            .padding(.bottom, 12)
 
-            Text("\(timeGreeting)。\n今天读到哪儿了？")
+            // Hierarchy: the greeting is a small serif aside; the question is
+            // the page's display line (one clear thing to act on).
+            Text("\(timeGreeting)。")
+                .font(RDFont.serif(19, weight: .regular, relativeTo: .title3))
+                .tracking(0.4)
+                .foregroundStyle(RDColor.muted)
+
+            Text("今天读到哪儿了？")
                 .font(RDFont.display)
                 .tracking(0.8)
-                .lineSpacing(9)
+                .lineSpacing(6)
                 .foregroundStyle(RDColor.ink)
                 .fixedSize(horizontal: false, vertical: true)
-                // The greeting is decorative type; it must not eat the screen.
+                // The display line is decorative type; it must not eat the screen.
                 .dynamicTypeSize(...DynamicTypeSize.accessibility2)
+                .padding(.top, 4)
 
             Text("我不替你读。你读完，讲给我听。")
                 .font(RDFont.uiSmall)

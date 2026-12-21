@@ -71,6 +71,10 @@ struct WeeklyReviewView: View {
         .padding(.vertical, 14)
         .frame(maxWidth: .infinity)
         .background(RDColor.surface, in: RoundedRectangle(cornerRadius: RDRadius.md, style: .continuous))
+        .overlay(
+            RoundedRectangle(cornerRadius: RDRadius.md, style: .continuous)
+                .strokeBorder(RDColor.line.opacity(0.72), lineWidth: 0.8)
+        )
     }
 
     private func stat(_ value: String, _ label: String) -> some View {
@@ -112,11 +116,17 @@ struct WeeklyReviewView: View {
     }
 
     private func section(_ title: String) -> some View {
-        Text(title)
-            .font(RDFont.sectionTitle)
-            .foregroundStyle(RDColor.ink)
-            .padding(.top, 30)
-            .padding(.bottom, 12)
+        HStack(spacing: 10) {
+            RoundedRectangle(cornerRadius: 1.5, style: .continuous)
+                .fill(RDColor.accent)
+                .frame(width: 3, height: 18)
+                .accessibilityHidden(true)
+            Text(title)
+                .font(RDFont.sectionTitle)
+                .foregroundStyle(RDColor.ink)
+        }
+        .padding(.top, 30)
+        .padding(.bottom, 12)
     }
 
     private var cardRows: some View {
@@ -147,6 +157,10 @@ struct WeeklyReviewView: View {
                 .padding(12)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .background(RDColor.surface, in: RoundedRectangle(cornerRadius: RDRadius.sm, style: .continuous))
+                .overlay(
+                    RoundedRectangle(cornerRadius: RDRadius.sm, style: .continuous)
+                        .strokeBorder(RDColor.line.opacity(0.72), lineWidth: 0.8)
+                )
             }
         }
     }
@@ -171,6 +185,10 @@ struct WeeklyReviewView: View {
         .padding(16)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(RDColor.surface, in: RoundedRectangle(cornerRadius: RDRadius.md, style: .continuous))
+        .overlay(
+            RoundedRectangle(cornerRadius: RDRadius.md, style: .continuous)
+                .strokeBorder(RDColor.line.opacity(0.72), lineWidth: 0.8)
+        )
     }
 
     private var noteRows: some View {
