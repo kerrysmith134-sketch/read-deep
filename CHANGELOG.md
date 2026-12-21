@@ -3,6 +3,16 @@
 All notable changes to ReadDeep. The product design is frozen at PRD v0.5.3;
 this file records the engineering slices built on top of it.
 
+## v0.8.0 — 2026-12-21 · L2 偏好提议（6 轮 TDD）
+
+- **PreferenceProposalEngine**：最近 3 条 ReaderCase 信号一致 + 14 天 lookback + 偏好未满 5 条
+  + 无同文偏好 + 未被拒绝（evidence-based id）→ 提议一条偏好。
+- **App**：会话页提议卡「要记下这个偏好吗？」[加入]/[这次不用]；加入写 enabled CoachNote，
+  拒绝写 `readdeep.preference.dismissed`、重启不重复；clearAllData 一起清。
+- **证据**：**504 + 227 = 731 测试全绿**（+10）；模拟器 QA 钩子 `-seedPreference` /
+  `-acceptPreference` / `-dismissPreference` 验证：notes 3→4（文本正确、enabled），dismiss 后重启不出现。
+- 台账：`docs/agent/tdd-v0.8-preference-proposal.md`。
+
 ## v0.7.0 — 2026-12-21 · ReaderCase 本读者案例库（23 轮 TDD）
 
 - **ReaderCase**（PRD 学习闭环 L2）：反馈 → 「情境 → 招式 → 反应」案例 → 下次检索。

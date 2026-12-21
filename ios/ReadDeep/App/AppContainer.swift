@@ -97,6 +97,7 @@ struct AppSettings {
     static let modelNameKey = "readdeep.llm.model"
     static let preferencesEnabledKey = "readdeep.preferences.enabled"
     static let memoryDisabledCardIDsKey = "readdeep.memory.disabledCards"
+    static let dismissedPreferenceIDsKey = "readdeep.preference.dismissed"
     /// Set by "delete all data": the demo seed must never come back after the
     /// reader explicitly cleared it.
     static let demoDataClearedKey = "readdeep.demo.cleared"
@@ -151,6 +152,16 @@ struct AppSettings {
 
     func setMemoryDisabledCardIDs(_ ids: Set<UUID>) {
         defaults.set(ids.map(\.uuidString).sorted(), forKey: Self.memoryDisabledCardIDsKey)
+    }
+
+    /// Proposal ids the reader declined ("这次不用"). Kept so the same
+    /// evidence never asks twice.
+    var dismissedPreferenceIDs: Set<String> {
+        Set(defaults.stringArray(forKey: Self.dismissedPreferenceIDsKey) ?? [])
+    }
+
+    func setDismissedPreferenceIDs(_ ids: Set<String>) {
+        defaults.set(ids.sorted(), forKey: Self.dismissedPreferenceIDsKey)
     }
 
     var demoDataCleared: Bool {
@@ -230,6 +241,8 @@ final class AppContainer {
     private(set) var feedbackRecords: [FeedbackRecord] = []
     private(set) var readerCaseLog: any ReaderCaseLogging = InMemoryReaderCaseLog()
     private(set) var readerCases: [ReaderCase] = []
+    private(set) var dismissedPreferenceIDs: Set<String> = []
+    private(set) var preferenceProposal: PreferenceProposal?
     /// The move the coach just used; ties feedback to the reader's own case
     /// library and seeds the retriever for the next turn.
     private(set) var lastCoachMoveID: String?
@@ -342,6 +355,7 @@ final class AppContainer {
         modelName = settings.modelName ?? currentProvider.defaultModel
         preferencesEnabled = settings.preferencesEnabled ?? true
         memoryDisabledCardIDs = settings.memoryDisabledCardIDs
+        dismissedPreferenceIDs = settings.dismissedPreferenceIDs
         isRestoringPersistedState = false
 
         // QA hook (same family as `-screen`, `-empty`, `-keychainProbe`): force
@@ -449,6 +463,25 @@ final class AppContainer {
         await prepareScreenshot()
         // QA hook for the reader-case loop: drive one real turn, rate it, then
         // read ZREADERCASE to confirm the app wiring (no network in demo).
+        if ProcessInfo.processInfo.arguments.contains("-seedPreference") {
+            for minutes in [30.0, 20.0, 10.0] {
+                await readerCaseLog.logReaderCase(ReaderCase(
+                    profile: .practical,
+                    stage: .retell,
+                    moveID: "prac_claim",
+                    signal: .helped,
+                    situation: "我试着用自己的话说清楚。",
+                    createdAt: Date().addingTimeInterval(-minutes * 60)
+                ))
+            }
+            await refreshAll()
+            if ProcessInfo.processInfo.arguments.contains("-dismissPreference") {
+                dismissPreferenceProposal()
+            }
+            if ProcessInfo.processInfo.arguments.contains("-acceptPreference") {
+                await acceptPreferenceProposal()
+            }
+        }
         if ProcessInfo.processInfo.arguments.contains("-readerCaseProbe"), activeSession != nil {
             await sendTurn("我想试着用自己的话说说差序格局。")
             recordFeedback(.helped)
@@ -752,6 +785,11 @@ final class AppContainer {
         notes = (try? await coachNotes.notes()) ?? []
         feedbackRecords = await feedbackLog.feedbackEvents()
         readerCases = await readerCaseLog.readerCases()
+        preferenceProposal = PreferenceProposalEngine().propose(
+            cases: readerCases,
+            existingNotes: notes,
+            dismissedIDs: dismissedPreferenceIDs
+        )
         await hydrateReviewStances()
         await writeExportFile()
     }
@@ -1426,6 +1464,29 @@ final class AppContainer {
         }
     }
 
+    // MARK: Preference proposal (L2)
+
+    func acceptPreferenceProposal() async {
+        guard let proposal = preferenceProposal else { return }
+        guard notes.count < 5 else {
+            showToast("偏好最多 5 条")
+            return
+        }
+        try? await coachNotes.save(CoachNoteSnapshot(text: proposal.text, enabled: true))
+        await refreshAll()
+        showToast("记下了这条偏好")
+    }
+
+    func dismissPreferenceProposal() {
+        guard let proposal = preferenceProposal else { return }
+        var ids = dismissedPreferenceIDs
+        ids.insert(proposal.id)
+        dismissedPreferenceIDs = ids
+        settings.setDismissedPreferenceIDs(ids)
+        preferenceProposal = nil
+        showToast("这次先不记")
+    }
+
     /// High-risk input stops the coaching loop: one plain response, a local
     /// SafetyEvent, and no card draft when the session ends.
     private func respondToSafety(
@@ -1724,6 +1785,9 @@ final class AppContainer {
         memoryDisabledCardIDs = []
         sessionMemoryCardIDs = []
         settings.setMemoryDisabledCardIDs([])
+        dismissedPreferenceIDs = []
+        settings.setDismissedPreferenceIDs([])
+        preferenceProposal = nil
         activeSession = nil
         presentedDraft = nil
         cardMeta = [:]

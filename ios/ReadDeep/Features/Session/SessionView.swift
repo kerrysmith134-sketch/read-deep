@@ -211,6 +211,11 @@ struct SessionView: View {
                             .padding(.bottom, 20)
                     }
 
+                    if let proposal = app.preferenceProposal {
+                        preferenceProposalCard(proposal)
+                            .padding(.bottom, 20)
+                    }
+
                     Color.clear
                         .frame(height: 1)
                         .id("bottom")
@@ -411,6 +416,67 @@ struct SessionView: View {
         guard !app.isThinking, app.lastFeedback == nil else { return false }
         return app.sessionTurns.last?.role == .assistant
             && app.sessionTurns.count > 1
+    }
+
+    // MARK: Preference proposal (L2)
+
+    private func preferenceProposalCard(_ proposal: PreferenceProposal) -> some View {
+        VStack(alignment: .leading, spacing: 10) {
+            RDText.Kicker(text: "要记下这个偏好吗？", color: RDColor.accent)
+
+            Text(proposal.text)
+                .font(RDFont.serif(17, relativeTo: .body))
+                .lineSpacing(5)
+                .foregroundStyle(RDColor.ink)
+                .fixedSize(horizontal: false, vertical: true)
+
+            Text("来自你连续 \(proposal.evidenceIDs.count) 次的反馈。记下后，下次陪读会带上；你可以在「我的 → 陪读偏好」里改。")
+                .font(RDFont.uiTiny)
+                .foregroundStyle(RDColor.faint)
+                .fixedSize(horizontal: false, vertical: true)
+
+            HStack(spacing: 10) {
+                Button {
+                    RDHaptic.success()
+                    Task { await app.acceptPreferenceProposal() }
+                } label: {
+                    Text("加入")
+                        .font(RDFont.uiSmallMedium)
+                        .foregroundStyle(RDColor.inkButtonLabel)
+                        .padding(.horizontal, 18)
+                        .frame(minHeight: 44)
+                        .background(RDColor.inkButton, in: Capsule(style: .continuous))
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(RDPressStyle())
+                .accessibilityIdentifier("session.preferenceAccept")
+
+                Button {
+                    RDHaptic.select()
+                    app.dismissPreferenceProposal()
+                } label: {
+                    Text("这次不用")
+                        .font(RDFont.uiSmallMedium)
+                        .foregroundStyle(RDColor.muted)
+                        .padding(.horizontal, 14)
+                        .frame(minHeight: 44)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(RDPressStyle())
+                .accessibilityIdentifier("session.preferenceDismiss")
+
+                Spacer(minLength: 0)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(16)
+        .background(RDColor.surface, in: RoundedRectangle(cornerRadius: RDRadius.md, style: .continuous))
+        .overlay {
+            RoundedRectangle(cornerRadius: RDRadius.md, style: .continuous)
+                .strokeBorder(RDColor.line.opacity(0.72), lineWidth: 0.8)
+        }
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("session.preferenceProposal")
     }
 
     private var feedbackRow: some View {

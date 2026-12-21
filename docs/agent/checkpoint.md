@@ -332,3 +332,17 @@
 - 测试 **494 + 227 = 721**（ReaderCase 净增 26 条）；build/test-build 成功；旧库迁移不丢数据；
   probe 实测落库 1 条 `practical|transfer|prac_action|helped`；clearAll 后归零。
 - 台账：`docs/agent/tdd-v0.7-reader-case.md`（23 red→green + 3 验证测试）。
+
+
+## 2026-12-21 — v0.8 L2 偏好提议（6 轮 TDD）
+
+- `Learning/PreferenceProposal.swift`：Engine（最近 3 条同类 ReaderCase、14 天 lookback、
+  5 条上限、同文偏好/已拒绝抑制、evidence-based id、3 个 signal 模板）。
+- App：`AppSettings.dismissedPreferenceIDs`；`preferenceProposal` 在 refreshAll 计算；
+  `acceptPreferenceProposal` 写 enabled CoachNote；`dismissPreferenceProposal` 持久拒绝；
+  SessionView `preferenceProposalCard`；QA 钩子 `-seedPreference/-acceptPreference/-dismissPreference`；
+  clearAllData 清 dismissed + proposal。
+- 测试 **504 + 227 = 731 全绿**（+10）；build/test-build 成功。
+- 证据：提议卡截图；dismiss（notes 3 不变、prefs 写入、重启不出现）；accept（notes 3→4、enabled、
+  「本次发送」偏好 2→3）；clearAll 全 0；重装基线 4 本 / 3 偏好。
+- 台账：`docs/agent/tdd-v0.8-preference-proposal.md`；截图 `docs/screens/v0.8/`。
