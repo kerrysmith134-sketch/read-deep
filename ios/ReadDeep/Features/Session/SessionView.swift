@@ -241,6 +241,14 @@ struct SessionView: View {
                     proxy.scrollTo("bottom", anchor: .bottom)
                 }
             }
+            .onChange(of: app.preferenceProposal?.id) { _, _ in
+                // A proposal can appear after the third same reaction, when the
+                // view is already scrolled to the previous bottom. Bring it
+                // into view instead of letting it appear below the fold.
+                withAnimation(reduceMotion ? nil : RDMotion.calm) {
+                    proxy.scrollTo("bottom", anchor: .bottom)
+                }
+            }
             .onChange(of: app.streamingText) { _, _ in
                 proxy.scrollTo("bottom", anchor: .bottom)
             }

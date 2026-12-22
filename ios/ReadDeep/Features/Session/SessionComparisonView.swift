@@ -95,7 +95,9 @@ struct SessionComparisonView: View {
             .padding(.bottom, 6)
             .background(RDColor.paper)
         }
-        .accessibilityIdentifier("comparison.root")
+        // No container identifier here: an identifier on the ScrollView is
+        // propagated to every child, which would overwrite comparison.save /
+        // comparison.skip / comparison.best.* in the accessibility tree.
     }
 
     private func sectionTitle(_ title: String) -> some View {
