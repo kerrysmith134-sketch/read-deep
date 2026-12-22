@@ -362,3 +362,20 @@
 - 防回声：`ReaderCaseInjectionPolicy` 第 5 个用户轮不注入 readerCases。
 - 测试 **518 + 227 = 745 全绿**（+14）；build SUCCEEDED；截图 `docs/screens/v0.9/`；
   台账 `docs/agent/iteration-v0.9.md`。
+
+## 2026-12-22 — v0.9 QA 全链路复测
+
+- 基线 `8ecf3ab`（v0.9.0 build 10）；Core **745 全绿**（518+227），iOS 单测 2/2，build 成功。
+- 模拟器 UI：Flow 13/13、Deep 8/8、Learning 6（5 过 + dismiss 条件跳过/单跑 1/1）、
+  MemoryConsent 1/1、Trash 1/1、Chapter 1/1、SessionDelete 1/1、Destructive 2/2。
+- **修复**：
+  1. `SessionComparisonView` 的 `comparison.root` 挂在 ScrollView 被 SwiftUI 传播，覆盖了
+     best/worst/save/skip 的 identifier → 删除容器 identifier；
+  2. 偏好提议卡异步出现时未滚入屏内（按钮在 AX 树里但用户看不到）→ `onChange(preferenceProposal.id)`
+     触发 `scrollTo("bottom")`；接受用例 isHittable 断言通过；
+  3. 旧 Flow/Deep 用例补“对比反馈”步骤；新增 `ReadDeepLearningUITests`（对比/提议/案例库）；
+  4. 深测导出用例不再点 ShareLink（v0.9 模拟器上点击后 XCTest 卡在 wait-for-idle）。
+- 清空全部后 `ZBOOK` 已归零（v0.6 修复）；对比反馈 2 条 `session_comparison` 落库；
+  `-readerCaseProbe` 实测 `ZREADERCASE` 1 行（helped · prac_action）。
+- 残留：设置页无障碍 hit area/contrast 告警、ShareLink 自动化挂起、L1/防回声仅 Core 测试、
+  真实供应商/CloudKit/真机语音未验。报告 `docs/qa/REPORT-2026-12-22-v09.md`。

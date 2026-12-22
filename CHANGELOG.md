@@ -14,6 +14,8 @@ this file records the engineering slices built on top of it.
   （reasonTags `session_comparison`），然后照旧到卡片草稿；跳过直达草稿。
 - **防回声**：`ReaderCaseInjectionPolicy` 每第 5 个用户轮不注入 readerCases。
 - 测试 **518 + 227 = 745 全绿**（+14）；截图 `docs/screens/v0.9/`；台账 `docs/agent/iteration-v0.9.md`。
+- QA（12-22）：移除对比页容器 identifier 对子按钮的覆盖；偏好提议卡出现时自动滚入视野；
+  新增 Learning UI 用例（对比提交/跳过、提议接受/拒绝、案例库开关/删除）。
 
 ## v0.8.0 — 2026-12-21 · L2 偏好提议（6 轮 TDD）
 
