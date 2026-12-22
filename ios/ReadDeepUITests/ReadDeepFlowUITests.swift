@@ -126,6 +126,11 @@ final class ReadDeepFlowUITests: XCTestCase {
         XCTAssertTrue(end.waitForExistence(timeout: 5), "结束确认没有出现")
         end.tap()
 
+        // v0.9: ending with ≥2 coach lines shows the closing comparison first.
+        let comparisonSkip = app.buttons["comparison.skip"]
+        XCTAssertTrue(comparisonSkip.waitForExistence(timeout: 10), "结束后没有出现对比反馈")
+        comparisonSkip.tap()
+
         let confirm = app.buttons["card.confirm"]
         XCTAssertTrue(confirm.waitForExistence(timeout: 15), "结束后没有生成思考卡草稿")
         shot("session-04-card")
